@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-import { CAPES, kitLevel, levelXp, MODE_IDS, MODES, QUICK_CHAT, SWORD_SKINS, TEAMS } from '@shared/balance'
+import { CAPES, kitLevel, levelXp, MODE_IDS, MODES, QUICK_CHAT, RANKS, rankOf, SWORD_SKINS, TEAMS } from '@shared/balance'
 
 import { exitPointerLock } from '../../game/input'
 import { actions } from '../../net/actions'
@@ -24,6 +24,7 @@ export function NameTag() {
   const xpUntil = useGame((s) => s.profile.boosts?.xpUntil || 0)
   const [seenAt] = useState(() => Date.now())
   const xp = useGame((s) => s.profile.xp || 0)
+  const rank = RANKS[rankOf(useGame((s) => s.profile.rp || 0))]
   const need = levelXp(level)
   const name = identity?.displayName || identity?.username || profileName || 'Guest'
   const pfp = identity?.pfp
@@ -42,8 +43,11 @@ export function NameTag() {
         <span className="mc-text" style={{ fontSize: u(17), maxWidth: u(220), overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {vip ? `👑 ${name}` : name}
         </span>
-        <span className="mc-text" style={{ fontSize: u(13) }}>
-          <span style={{ color: '#ffff55' }}>👑 {wins}</span> <span style={{ color: '#ff5555', marginLeft: u(8) }}>⚔ {kills}</span>
+        <span className="mc-text flex items-center" style={{ fontSize: u(13), gap: u(8) }}>
+          <span className="rank-chip" style={{ background: rank.color }}>
+            {t(rank.name).toUpperCase()}
+          </span>
+          <span style={{ color: '#ffff55' }}>👑 {wins}</span> <span style={{ color: '#ff5555' }}>⚔ {kills}</span>
         </span>
         <div className="flex items-center" style={{ gap: u(6), marginTop: u(1) }} title={`${xp} / ${need} XP`}>
           <span className="mc-level" style={{ fontSize: u(15) }}>
@@ -161,6 +165,27 @@ export function SettingsButton() {
 }
 
 /** LEVEL UP! with what it gave you. */
+/** A new rank: its name in its colour, for a few seconds. */
+export function RankUpBanner() {
+  const rankUp = useGame((s) => s.rankUp)
+  if (!rankUp) return null
+  const r = RANKS[rankUp.rank] || RANKS[0]
+  return (
+    <div
+      key={rankUp.id}
+      className="level-up absolute left-1/2 z-30 flex flex-col items-center text-center"
+      style={{ top: '40%', padding: `${u(18)} ${u(60)}`, background: 'radial-gradient(ellipse at center, rgba(13,10,24,0.82) 0%, rgba(13,10,24,0.55) 45%, rgba(13,10,24,0) 72%)' }}
+    >
+      <Fancy size={44} from="#ffffff" to={r.color}>
+        {t('RANK UP!')}
+      </Fancy>
+      <span className="rank-chip" style={{ background: r.color, fontSize: u(26), padding: `${u(2)} ${u(14)}` }}>
+        {t(r.name).toUpperCase()}
+      </span>
+    </div>
+  )
+}
+
 export function LevelUpBanner() {
   const levelUp = useGame((s) => s.levelUp)
   if (!levelUp?.ups?.length) return null

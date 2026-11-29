@@ -104,6 +104,7 @@ function dress(r, entry) {
   r.lookKey = entry.look || ''
   r.team = entry.team ?? -1
   r.level = entry.level || 0
+  r.rank = entry.rank || 0
   r.vip = Boolean(entry.vip)
   r.armor = entry.armor || 'none'
   r.streak = entry.streak || 0

@@ -30,6 +30,7 @@ import {
   MELEE_KINDS,
   MODE_IDS,
   MODES,
+  NEWBIE,
   OFFHAND,
   PROJECTILES,
   QUICK_CHAT,
@@ -151,7 +152,7 @@ export class GameHost {
     const eid = this.nextEid++
     const member = { cid, eid, name, queue: null, queuedAt: 0, duel: null, joinedAt: this.now(), duels: 0, lastMode: null }
     this.members.set(cid, member)
-    const ent = this.makeEnt(eid, name, { cid, cape: look.cape, sword: look.sword, level: look.level || 1, vip: Boolean(look.vip) })
+    const ent = this.makeEnt(eid, name, { cid, cape: look.cape, sword: look.sword, level: look.level || 1, vip: Boolean(look.vip), rookie: Boolean(look.rookie), rank: Number.isFinite(look.rank) ? look.rank : 0 })
     this.ents.set(eid, ent)
     this.toLobby(ent, false)
     this.sendTo(cid, 'hello', { eid })
@@ -180,6 +181,8 @@ export class GameHost {
     if (look.sword) ent.sword = look.sword
     if (Number.isFinite(look.level)) ent.level = look.level
     if (typeof look.vip === 'boolean') ent.vip = look.vip
+    if (typeof look.rookie === 'boolean') ent.rookie = look.rookie
+    if (Number.isFinite(look.rank)) ent.rank = look.rank
     this.rosterDirty = true
   }
 
@@ -478,6 +481,12 @@ export class GameHost {
     const waiting = new Map()
     for (const m of this.members.values()) {
       if (!m.queue || m.duel) continue
+      // A newcomer's first duels: a rookie bot in a moment, never a veteran (NEWBIE).
+      const ent = this.ents.get(m.eid)
+      if (this.duelBots && ent?.rookie) {
+        if (now - m.queuedAt >= NEWBIE.botDelayMs && (ent.zone === 'lobby' || ent.arena === 'ffa')) this.createDuel(m.queue, [ent, null], { botLevel: 'rookie' })
+        continue
+      }
       if (!waiting.has(m.queue)) waiting.set(m.queue, [])
       waiting.get(m.queue).push(m)
     }
@@ -506,7 +515,7 @@ export class GameHost {
   }
 
   /** A duel between two players (or a player and a bot: `null`), starting with the map vote. */
-  createDuel(mode, sides) {
+  createDuel(mode, sides, { botLevel = 'easy' } = {}) {
     const key = `d${this.nextArena++}`
     const now = this.now()
     const ents = sides.map((e, i) => e || this.makeBot(mode, i))
@@ -537,7 +546,7 @@ export class GameHost {
       startedAt: now,
       roundWinner: null,
       winner: null,
-      botLevel: 'easy',
+      botLevel,
     }
     this.arenas.set(key, arena)
     ents.forEach((e, i) => {
@@ -584,6 +593,8 @@ export class GameHost {
     const capes = ['none', 'none', 'crimson', 'ocean', 'leaf', 'checker', 'pixel', 'galaxy']
     const bot = this.makeEnt(eid, name, { bot: true, cape: capes[Math.floor(this.random() * capes.length)], level: 2 + ((eid * 7) % 30), team })
     bot.kit = mode
+    // A rank to go with its level (Wood to Gold), so bots look like players.
+    bot.rank = Math.min(3, Math.floor((bot.level - 2) / 8))
     // A random Bloxity outfit, so no two bots look alike.
     bot.look = JSON.stringify({ equipped: { skinId: String(BOT_SKINS[Math.floor(this.random() * BOT_SKINS.length)]) }, proportions: {} })
     this.ents.set(eid, bot)
@@ -744,7 +755,7 @@ export class GameHost {
       if (!e || e.bot || !e.cid) continue
       // Duel stats travel with the reward card.
       this.sendTo(e.cid, 'duelStats', { ...e.stats })
-      this.reward(e, { kind: 'duel', mode: arena.mode, win: winner === e, kills: e.kills, hits: e.stats.hits, bestCombo: e.stats.best })
+      this.reward(e, { kind: 'duel', mode: arena.mode, win: winner === e, kills: e.kills, hits: e.stats.hits, bestCombo: e.stats.best, vsBot: arena.fighters.some((id) => this.ents.get(id)?.bot) })
     }
     this.track('duel_end', {
       mode: arena.mode,
@@ -1595,7 +1606,11 @@ export class GameHost {
       dmg += COMBAT.lungeBonus
       ent.lungeUntil = 0
     }
-    if (ent.bot) dmg = Math.max(1, dmg * (BOT_LEVELS[arena.botLevel]?.damage ?? 0.85))
+    if (ent.bot) {
+      dmg = Math.max(1, dmg * (BOT_LEVELS[arena.botLevel]?.damage ?? 0.85))
+      // Newcomers in Spirelands: bots go easier on them.
+      if (arena.kind === 'ffa' && !target.bot && (target.level || 1) < NEWBIE.ffaLevel) dmg = Math.max(1, dmg * NEWBIE.ffaBotDamage)
+    }
     const dx = target.x - ent.x
     const dz = target.z - ent.z
     const len = Math.hypot(dx, dz) || 1
@@ -2299,6 +2314,7 @@ export class GameHost {
           cape: e.cape,
           sword: e.sword,
           level: e.level || 1,
+          rank: e.rank || 0,
           vip: Boolean(e.vip),
           look: e.look || '',
           team,
@@ -2309,7 +2325,7 @@ export class GameHost {
           streak,
           armor,
         })
-        sig += `${e.eid}|${e.name}|${e.bot ? 1 : 0}|${e.cape}|${e.sword}|${e.level || 1}|${e.vip ? 1 : 0}|${e.look || ''}\n`
+        sig += `${e.eid}|${e.name}|${e.bot ? 1 : 0}|${e.cape}|${e.sword}|${e.level || 1}|${e.rank || 0}|${e.vip ? 1 : 0}|${e.look || ''}\n`
         state.push(e.eid, e.zone, e.arena || '', e.alive ? 1 : 0, e.kills || 0, streak || 0, armor, team)
       }
       if (sig !== this.rosterSig) {

@@ -1,4 +1,4 @@
-import { BOT_LEVELS, HOTBAR, ITEMS, MELEE_KINDS, OFFHAND, PROJECTILES } from './balance.js'
+import { BOT_LEVELS, HOTBAR, ITEMS, MELEE_KINDS, NEWBIE, OFFHAND, PROJECTILES } from './balance.js'
 import { stepBody } from './physics.js'
 import { isSolidBlock, raycastVoxels } from './voxel.js'
 
@@ -23,6 +23,7 @@ export function createBrain(random, level = 'normal') {
   return {
     random,
     reaction: lv.reaction,
+    turn: lv.turn ?? 6,
     skill: lv.skill[0] + random() * (lv.skill[1] - lv.skill[0]),
     target: 0,
     thinkAt: 0,
@@ -67,20 +68,36 @@ function weaponFor(ent, target, falling) {
   return -1
 }
 
-/** Who to fight: the other duellist, or in Spirelands the nearest (sticking with the last). */
+/**
+ * Who to fight: the other duellist, or in Spirelands the nearest (sticking with the last),
+ * spread out: someone other bots are already on counts as further away, and a real player
+ * has at most two bots after them (a newcomer one), so nobody gets swarmed.
+ */
 function pickTarget(host, arena, ent, brain) {
   let best = null
   let bestD = Infinity
   for (const e of host.ents.values()) {
     if (e === ent || e.arena !== arena.key || e.zone !== 'match' || !e.alive) continue
-    const d = Math.hypot(e.x - ent.x, e.z - ent.z) - (e.eid === brain.target ? 6 : 0)
-    if (arena.kind === 'ffa' && d > 34) continue
+    let d = Math.hypot(e.x - ent.x, e.z - ent.z) - (e.eid === brain.target ? 6 : 0)
+    if (arena.kind === 'ffa') {
+      if (d > 34) continue
+      let others = 0
+      for (const o of host.ents.values()) if (o !== ent && o.bot && o.alive && o.arena === arena.key && o.brain?.target === e.eid) others += 1
+      if (!e.bot && e.eid !== brain.target && others >= ((e.level || 1) < NEWBIE.ffaLevel ? 1 : 2)) continue
+      d += others * 10
+    }
     if (d < bestD) {
       best = e
       bestD = d
     }
   }
   return best
+}
+
+/** How squarely a bot faces (dx, dz): 1 straight ahead, 0 side-on, -1 behind. */
+function facing(ent, dx, dz, len) {
+  const f = forwardOf(ent.yaw)
+  return (f.x * dx + f.z * dz) / (len || 1)
 }
 
 /** Runs one bot for `dt` seconds: decide, then move and act like a player would. */
@@ -167,7 +184,7 @@ export function thinkBot(host, arena, ent, dt, now) {
     const gust = findSlot(ent, (item) => item.kind === 'throw' && item.proj === 'gust')
     const mace = findSlot(ent, (item) => item.kind === 'mace')
 
-    if (bow >= 0 && d > 9 && d < 30 && now > brain.shootAt && clear()) {
+    if (bow >= 0 && d > 9 && d < 30 && now > brain.shootAt && facing(ent, dx, dz, len) > 0.82 && clear()) {
       // From range: arrows, leading the target a little.
       select(ent, bow)
       const time = d / PROJECTILES.arrow.speed
@@ -176,7 +193,7 @@ export function thinkBot(host, arena, ent, dt, now) {
       host.useItem(ent, bow, [dx / len + (brain.random() - 0.5) * err, ty / len, dz / len + (brain.random() - 0.5) * err], 1)
       brain.shootAt = now + 1200 + brain.random() * 900
       moveToward(input, dx, dz, len, 0.6)
-    } else if (spear >= 0 && d > 3.6 && d < 7.5 && now - ent.lungeAt > ITEMS.spear.lungeCd && brain.random() < 0.5) {
+    } else if (spear >= 0 && d > 3.6 && d < 7.5 && now - ent.lungeAt > ITEMS.spear.lungeCd && facing(ent, dx, dz, len) > 0.82 && brain.random() < 0.5) {
       select(ent, spear)
       host.useItem(ent, spear, [dx / len, 0, dz / len])
     } else if (gust >= 0 && mace >= 0 && brain.skill > 0.55 && b.onGround && d < 3.4 && now > brain.gustAt) {
@@ -210,7 +227,8 @@ export function thinkBot(host, arena, ent, dt, now) {
       if (!blocking) select(ent, weapon)
       const item = ITEMS[ent.inv[ent.sel]?.id] || ITEMS.fist
       const cd = MELEE_KINDS.has(item.kind) ? item.cd : 250
-      if (!blocking && reach < (item.reach || 3) && now >= brain.nextSwingAt && now - ent.lastAttackAt > cd) {
+      // Only at someone in front of it (about 55 degrees either side).
+      if (!blocking && reach < (item.reach || 3) && now >= brain.nextSwingAt && now - ent.lastAttackAt > cd && facing(ent, dx, dz, len) > 0.57) {
         // Swing timing: around the target's no-damage window, slower for weaker bots.
         brain.nextSwingAt = now + (Math.max(cd, 380) + (1 - brain.skill) * 350 + brain.random() * 160) * brain.reaction
         if (brain.random() < brain.skill + 0.15) {
@@ -271,7 +289,13 @@ export function thinkBot(host, arena, ent, dt, now) {
   ent.x = b.x
   ent.y = b.y
   ent.z = b.z
-  if (face && (face.dx || face.dz)) ent.yaw = yawToward(face.dx, face.dz)
+  // Turning takes time (weaker bots turn slower): circle round a bot and you get behind it.
+  if (face && (face.dx || face.dz)) {
+    const want = yawToward(face.dx, face.dz)
+    const diff = Math.atan2(Math.sin(want - ent.yaw), Math.cos(want - ent.yaw))
+    const step = (brain.turn || 6) * dt
+    ent.yaw += Math.max(-step, Math.min(step, diff))
+  }
   ent.pitch = target && fighting ? Math.max(-0.6, Math.min(0.6, Math.atan2(target.y - b.y, Math.hypot(target.x - b.x, target.z - b.z) || 1))) : 0
   ent.anim = !b.onGround ? 4 : input.moveX || input.moveZ ? (input.sprint ? 2 : 1) : 0
 }

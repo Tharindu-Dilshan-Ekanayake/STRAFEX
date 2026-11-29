@@ -86,13 +86,48 @@ export const COMBAT = {
   lungeBonus: 3,
 }
 
-/** Bots: how well they aim and time hits, how hard they hit, and how fast they react. */
+/**
+ * Bots: how well they aim and time hits, how hard they hit, how fast they react, and how
+ * fast they turn to face you (`turn`, radians a second) - they only swing at someone in
+ * front of them, so strafing round a weaker bot works. Rookie: a newcomer's first duels
+ * (NEWBIE). Easy: Spirelands and the duel stand-in (most players are on phones: gentle).
+ */
 export const BOT_LEVELS = {
-  easy: { name: 'Easy', skill: [0.3, 0.5], damage: 0.6, reaction: 1.7, color: '#5ee26a' },
-  normal: { name: 'Medium', skill: [0.55, 0.8], damage: 0.85, reaction: 1.1, color: '#f6b52d' },
-  hard: { name: 'Hard', skill: [0.8, 0.97], damage: 1, reaction: 0.75, color: '#ff5a4a' },
+  rookie: { name: 'Rookie', skill: [0.1, 0.22], damage: 0.35, reaction: 2.6, turn: 2.6, color: '#9fe6ff' },
+  easy: { name: 'Easy', skill: [0.25, 0.42], damage: 0.5, reaction: 2, turn: 4, color: '#5ee26a' },
+  normal: { name: 'Medium', skill: [0.55, 0.8], damage: 0.85, reaction: 1.1, turn: 7, color: '#f6b52d' },
+  hard: { name: 'Hard', skill: [0.8, 0.97], damage: 1, reaction: 0.75, turn: 11, color: '#ff5a4a' },
 }
 export const BOT_LEVEL_IDS = Object.keys(BOT_LEVELS)
+
+/**
+ * A newcomer's start. Their first `duels` duels are against a rookie bot that steps in
+ * after `botDelayMs` (never a veteran, no 10 s wait): a first win, a level, a new kit. In
+ * Spirelands, below `ffaLevel` bots hit them softer and only one bot hunts them at a time.
+ */
+export const NEWBIE = { duels: 3, botDelayMs: 2_000, ffaLevel: 3, ffaBotDamage: 0.6 }
+
+/**
+ * Ranks, for the players who want to show how good they are: rank points (RP) from duels
+ * (a win over a real player counts most) and Spirelands kills. A loss costs points but
+ * never your rank: RP doesn't drop below the rank you've reached.
+ */
+export const RANKS = [
+  { id: 'wood', name: 'Wood', rp: 0, color: '#b5844a' },
+  { id: 'stone', name: 'Stone', rp: 100, color: '#a6a6ac' },
+  { id: 'iron', name: 'Iron', rp: 250, color: '#e4e7ee' },
+  { id: 'gold', name: 'Gold', rp: 450, color: '#ffd23b' },
+  { id: 'diamond', name: 'Diamond', rp: 700, color: '#4fe0e8' },
+  { id: 'cinder', name: 'Cinder', rp: 1000, color: '#ff7a3a' },
+  { id: 'champion', name: 'Champion', rp: 1400, color: '#d05cff' },
+]
+export const RANK_POINTS = { duelWin: 20, duelWinBot: 6, duelLoss: -10, duelLossBot: -3, ffaKill: 2, bounty: 4 }
+/** The rank (an index into RANKS) for `rp` points. */
+export function rankOf(rp) {
+  let rank = 0
+  for (let i = 1; i < RANKS.length; i += 1) if ((rp || 0) >= RANKS[i].rp) rank = i
+  return rank
+}
 
 /** The two sides of a duel (index 0 and 1) and Spirelands kill-feed colours. */
 export const TEAMS = [

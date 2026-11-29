@@ -14,7 +14,7 @@ import {
   Vector3,
 } from 'three'
 
-import { ARMOR, LOBBY_SWORD, OFFHAND, TEAMS } from '@shared/balance'
+import { ARMOR, LOBBY_SWORD, OFFHAND, RANKS, TEAMS } from '@shared/balance'
 
 import { bubbleFor } from '../bloxity/chat'
 import { quickBubble } from '../net/quickChat'
@@ -174,9 +174,9 @@ export default function Characters() {
         const el = document.createElement('div')
         el.className = 'nameplate'
         el.style.display = 'none'
-        el.innerHTML = '<div class="np-bubble"></div><span class="np-lvl"></span><div class="np-name"></div>'
+        el.innerHTML = '<div class="np-bubble"></div><span class="np-rank"></span><span class="np-lvl"></span><div class="np-name"></div>'
         layer.appendChild(el)
-        labels.push({ el, bubble: el.firstChild, lvl: el.children[1], name: el.lastChild, text: '', lvlText: '', bubbleText: '', shown: false })
+        labels.push({ el, bubble: el.firstChild, rankEl: el.children[1], lvl: el.children[2], name: el.lastChild, text: '', lvlText: '', bubbleText: '', rank: 0, shown: false })
       }
     }
     return () => {
@@ -412,6 +412,14 @@ function placeLabel(label, c, camera, size, maxDist, now) {
     label.text = shownName
     label.name.textContent = shownName
     label.name.classList.toggle('np-vip', Boolean(c.vip))
+  }
+  // Their rank (from Stone up: everyone starts on Wood).
+  const rank = c.rank > 0 ? Math.min(c.rank, RANKS.length - 1) : 0
+  if (label.rank !== rank) {
+    label.rank = rank
+    label.rankEl.textContent = rank ? RANKS[rank].name.toUpperCase() : ''
+    label.rankEl.style.display = rank ? 'inline-block' : 'none'
+    label.rankEl.style.background = RANKS[rank].color
   }
   const lvl = c.level ? String(c.level) : ''
   if (label.lvlText !== lvl) {

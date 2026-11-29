@@ -1,4 +1,4 @@
-import { CASES } from './balance.js'
+import { CASES, NEWBIE, rankOf } from './balance.js'
 import {
   applyAdReward,
   claimParkour,
@@ -40,7 +40,8 @@ export class PlayerSession {
   }
 
   look() {
-    return { cape: this.profile.cape, sword: this.profile.sword, level: this.profile.level, vip: Boolean(this.profile.passes.vip) }
+    const p = this.profile
+    return { cape: p.cape, sword: p.sword, level: p.level, vip: Boolean(p.passes.vip), rookie: (p.games || 0) < NEWBIE.duels, rank: rankOf(p.rp) }
   }
 
   /** Lobby actions from the client. Unknown types are ignored. */
@@ -94,10 +95,10 @@ export class PlayerSession {
     const r = applyRoundResult(this.profile, result, now, this.rand)
     this.emit('roundReward', { ...r, mode: result.mode })
     for (const q of r.quests) this.emit('reward', { label: `Quest done: ${q.name} (+${q.cash} cash, +${q.xp} XP)` })
-    if (r.levelUps.length) {
-      this.emit('levelUp', { ups: r.levelUps })
-      this.onLook(this.look())
-    }
+    if (r.levelUps.length) this.emit('levelUp', { ups: r.levelUps })
+    if (r.rankUp !== null) this.emit('rankUp', { rank: r.rankUp })
+    // Level, rank and newcomer status: everyone sees them, and the host plans duels by them.
+    this.onLook(this.look())
     this.sendProfile()
     return r
   }

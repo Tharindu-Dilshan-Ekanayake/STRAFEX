@@ -12,6 +12,9 @@ import {
   QUEST_IDS,
   QUESTS,
   QUESTS_PER_DAY,
+  RANK_POINTS,
+  rankOf,
+  RANKS,
   REWARDS,
   rollCase,
   SWORD_SKINS,
@@ -50,6 +53,8 @@ export function createProfile(id, name) {
     parkourDay: -1,
     level: 1,
     xp: 0,
+    /** Rank points (see RANKS). */
+    rp: 0,
     /** Timed boosts: `{ xpUntil }` (ms timestamps). */
     boosts: {},
     quests: { day: -1, list: [] },
@@ -78,6 +83,7 @@ export function normalizeProfile(raw, id, name) {
   p.boosts = raw.boosts && typeof raw.boosts === 'object' && isNum(raw.boosts.xpUntil) ? { xpUntil: raw.boosts.xpUntil } : {}
   p.level = isNum(raw.level) ? Math.max(1, Math.floor(raw.level)) : 1
   p.xp = isNum(raw.xp) ? Math.max(0, Math.floor(raw.xp)) : 0
+  p.rp = isNum(raw.rp) ? Math.max(0, Math.floor(raw.rp)) : 0
   const q = raw.quests
   p.quests = {
     day: isNum(q?.day) ? q.day : -1,
@@ -180,7 +186,7 @@ export function progressQuests(profile, stats, now) {
  * A finished duel (`kind: 'duel'`) or Spirelands life (`kind: 'ffa'`): cash, XP, quest
  * progress and any level-ups, all applied to the profile.
  */
-export function applyRoundResult(profile, { kind = 'duel', kills = 0, win = false, hits = 0, bestCombo = 0, bounties = 0 }, now = Date.now(), rng = Math.random) {
+export function applyRoundResult(profile, { kind = 'duel', kills = 0, win = false, hits = 0, bestCombo = 0, bounties = 0, vsBot = false }, now = Date.now(), rng = Math.random) {
   const duel = kind === 'duel'
   let cash = kills * REWARDS.kill + bounties * REWARDS.bounty + (duel ? REWARDS.play + (win ? REWARDS.win : 0) : 0)
   if (profile.passes.vip) cash *= 2
@@ -202,7 +208,14 @@ export function applyRoundResult(profile, { kind = 'duel', kills = 0, win = fals
   const quests = progressQuests(profile, questStats({ kind, kills, win, hits, bestCombo }), now)
   const questXp = quests.reduce((s, q) => s + q.xp, 0)
   const levelUps = addXp(profile, xp + questXp, rng)
-  return { kind, cash, kills, win, xp, quests, levelUps, level: profile.level }
+  // Rank points: a duel won or lost (against a real player it counts more), kills, bounties.
+  const rankBefore = rankOf(profile.rp)
+  const rpBefore = profile.rp || 0
+  let gain = kills * RANK_POINTS.ffaKill + bounties * RANK_POINTS.bounty
+  if (duel) gain = win ? (vsBot ? RANK_POINTS.duelWinBot : RANK_POINTS.duelWin) : vsBot ? RANK_POINTS.duelLossBot : RANK_POINTS.duelLoss
+  profile.rp = Math.max(RANKS[rankBefore].rp, rpBefore + gain)
+  const rank = rankOf(profile.rp)
+  return { kind, cash, kills, win, xp, quests, levelUps, level: profile.level, rp: profile.rp - rpBefore, rpTotal: profile.rp, rank, rankUp: rank > rankBefore ? rank : null }
 }
 
 /**

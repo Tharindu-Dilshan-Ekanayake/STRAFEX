@@ -65,6 +65,7 @@ function teleport({ x, y, z, yaw, zone }) {
 }
 
 let levelUpTimer = 0
+let rankUpTimer = 0
 
 export function handleServerEvent(type, p = {}) {
   const game = getGame()
@@ -355,6 +356,12 @@ export function handleServerEvent(type, p = {}) {
       game.setLevelUp(p)
       clearTimeout(levelUpTimer)
       levelUpTimer = setTimeout(() => getGame().setLevelUp(null), 4200)
+      return
+    case 'rankUp':
+      sfx.levelUp()
+      game.setRankUp(p)
+      clearTimeout(rankUpTimer)
+      rankUpTimer = setTimeout(() => getGame().setRankUp(null), 4200)
       return
     case 'caseResult':
       game.setCaseOpen(p)

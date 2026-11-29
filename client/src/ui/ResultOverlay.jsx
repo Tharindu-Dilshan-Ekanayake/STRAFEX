@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-import { MODES, TEAMS } from '@shared/balance'
+import { MODES, RANKS, TEAMS } from '@shared/balance'
 
 import { exitPointerLock } from '../game/input'
 import { runtime } from '../game/runtime'
@@ -100,6 +100,15 @@ function DuelOver({ over }) {
             {reward.xp > 0 && (
               <div className="txt-o" style={{ fontSize: u(17), color: '#7cf0ff', fontWeight: 700 }}>
                 +{reward.xp} XP{reward.quests?.length ? ` · ${t(reward.quests.length === 1 ? '{n} quest done!' : '{n} quests done!', { n: reward.quests.length })}` : ''}
+              </div>
+            )}
+            {Number.isFinite(reward.rp) && RANKS[reward.rank] && (
+              <div className="txt-o flex items-center" style={{ fontSize: u(16), fontWeight: 700, gap: u(8), color: reward.rp >= 0 ? '#7cff6b' : '#ff8a8a' }}>
+                {reward.rp >= 0 ? '+' : ''}
+                {reward.rp} RP
+                <span className="rank-chip" style={{ background: RANKS[reward.rank].color }}>
+                  {t(RANKS[reward.rank].name).toUpperCase()}
+                </span>
               </div>
             )}
           </div>

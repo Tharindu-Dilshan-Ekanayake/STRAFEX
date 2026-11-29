@@ -439,3 +439,41 @@ test('Spirelands: what you dig and build stays while you live, and mends once yo
   h.tick(FFA.mendMs + 300)
   assert.equal(w.get(hx, hy, hz), ground2, 'mended when you left')
 })
+
+
+test('bots: they turn at their own speed and only swing at someone in front; in Spirelands they spread out', async () => {
+  const { BOT_LEVELS } = await import('../../shared/balance.js')
+  assert.ok(BOT_LEVELS.rookie.damage < BOT_LEVELS.easy.damage && BOT_LEVELS.easy.turn < BOT_LEVELS.hard.turn)
+  const h = makeHost()
+  const { host } = h
+  host.join('a', 'Ann', { level: 10 })
+  host.message('a', 'ffa', {})
+  host.message('a', 'kit', { mode: 'sword' })
+  h.tick(1500)
+  const arena = host.arenas.get('ffa')
+  const me = host.entOf('a')
+  const bots = [...host.ents.values()].filter((e) => e.bot && e.alive)
+  assert.ok(bots.length >= 5)
+  // Nobody is swarmed: at most two bots after one real player at any moment.
+  for (let i = 0; i < 40; i += 1) {
+    h.tick(250)
+    const on = bots.filter((b) => b.alive && b.brain?.target === me.eid).length
+    assert.ok(on <= 2, `bots on the player: ${on}`)
+  }
+  // A bot facing away doesn't hit, however close; and it turns round at its own speed.
+  const bot = bots.find((b) => b.alive) || bots[0]
+  // The others hold still this moment (only this bot is being watched).
+  for (const o of bots) if (o !== bot && o.brain) o.brain.nextSwingAt = Number.MAX_SAFE_INTEGER
+  me.hurtUntil = 0
+  Object.assign(me, { x: bot.x, y: bot.y, z: bot.z + 1.2, alive: true })
+  bot.yaw = 0 // facing -z, away from the player
+  bot.brain.target = me.eid
+  bot.brain.thinkAt = Number.MAX_SAFE_INTEGER
+  bot.brain.nextSwingAt = 0
+  const hp = me.hp
+  const yaw0 = bot.yaw
+  host.tickFighters(arena, 0.05, h.clock.t)
+  assert.equal(me.hp, hp, 'no hit from behind its back')
+  const turned = Math.abs(Math.atan2(Math.sin(bot.yaw - yaw0), Math.cos(bot.yaw - yaw0)))
+  assert.ok(turned > 0 && turned <= BOT_LEVELS.easy.turn * 0.05 + 1e-6, `turned a little (${turned.toFixed(3)} rad), not all the way round`)
+})
