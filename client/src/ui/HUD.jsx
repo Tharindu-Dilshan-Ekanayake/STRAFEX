@@ -1,6 +1,6 @@
 import { useGame } from '../store/game'
 import { u } from './format'
-import { InviteButton, LevelUpBanner, Toasts, TopRight } from './hud/Corner'
+import { InviteButton, LevelUpBanner, RankUpBanner, Toasts, TopRight } from './hud/Corner'
 import { DailyNudge, LobbyMenu, ParkourTimer, PlayDock, PlayerCount, QueueBar, StationPrompt, WelcomeGift } from './hud/Lobby'
 import { InventoryPanel } from './hud/Inventory'
 import { KitPicker, MapVote, ModesPanel } from './hud/Modes'
@@ -80,6 +80,7 @@ export default function HUD() {
         )}
       </TopRight>
       <LevelUpBanner />
+      <RankUpBanner />
       <Toasts />
     </div>
   )

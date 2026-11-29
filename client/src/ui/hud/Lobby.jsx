@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 
-import { CASES, DUEL, LOBBY_SWORD, MODES, nextKitUnlock } from '@shared/balance'
+import { CASES, DUEL, LOBBY_SWORD, MODES, NEWBIE, nextKitUnlock, RANKS, rankOf } from '@shared/balance'
 import { dailyStatus, levelProgress } from '@shared/logic'
 
 import { itemIcon } from '../../game/art/items'
@@ -55,6 +55,8 @@ function LevelStrip() {
   const shownCash = useCountUp(profile.cash)
   const { level, xp, need } = levelProgress(profile)
   const next = nextKitUnlock(level)
+  const rank = RANKS[rankOf(profile.rp)]
+  const nextRank = RANKS[rankOf(profile.rp) + 1]
   return (
     <div className="level-strip mc-hud flex flex-col items-stretch">
       <div className="flex items-center" style={{ gap: u(10) }}>
@@ -75,6 +77,10 @@ function LevelStrip() {
         ) : (
           t('Every kit unlocked!')
         )}
+        <span className="rank-chip" style={{ background: rank.color }}>
+          {t(rank.name).toUpperCase()}
+        </span>
+        <span style={{ color: '#cfd8e8' }}>{nextRank ? t('{rp}/{next} RP', { rp: profile.rp || 0, next: nextRank.rp }) : t('{rp} RP', { rp: profile.rp || 0 })}</span>
       </span>
     </div>
   )
@@ -122,11 +128,15 @@ export function PlayDock() {
 /** In a queue: how long you've waited, and the way out. */
 export function QueueBar() {
   const phase = useGame((s) => s.phase)
+  const games = useGame((s) => s.profile.games)
   const now = useNow(500)
   if (!phase.queue) return null
   const waited = Math.max(0, now - (phase.queuedSince || now))
   const m = MODES[phase.queue]
   const inFfa = phase.kind === 'ffa'
+  // A newcomer's first duels: a training bot steps in almost at once.
+  const rookie = (games || 0) < NEWBIE.duels
+  const botMs = rookie ? NEWBIE.botDelayMs : DUEL.botFillMs
   // Waiting a while in the lobby: point at Spirelands (the search goes on in there).
   const nudge = !inFfa && waited > 15000
   return (
@@ -138,7 +148,7 @@ export function QueueBar() {
         </span>
         <span className="txt-o" style={{ fontSize: u(13), color: '#e0e0e0' }}>
           {t('CASUAL')} · <span style={{ color: m?.color }}>{t(m?.name || '')}</span> {t('1v1')} · {t('{n} searching', { n: Math.max(1, Object.values(phase.searching || {}).reduce((a, b) => a + b, 0)) })}
-          {!inFfa && waited < DUEL.botFillMs && <span style={{ color: '#ffff55' }}> · {t('bot in {s}s', { s: Math.ceil((DUEL.botFillMs - waited) / 1000) })}</span>}
+          {!inFfa && waited < botMs && <span style={{ color: '#ffff55' }}> · {t(rookie ? 'training bot in {s}s' : 'bot in {s}s', { s: Math.ceil((botMs - waited) / 1000) })}</span>}
         </span>
       </div>
       {!inFfa && (

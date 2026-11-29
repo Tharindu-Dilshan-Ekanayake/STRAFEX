@@ -1,14 +1,15 @@
 import { useEffect } from 'react'
 
-import { ITEMS, kitLevel, kitUnlocked, MODE_IDS, MODES } from '@shared/balance'
+import { ITEMS, kitLevel, kitUnlocked, MODE_IDS, MODES, NEWBIE } from '@shared/balance'
 import { DUEL_MAPS } from '@shared/maps'
 
 import { itemIcon } from '../../game/art/items'
 import { exitPointerLock } from '../../game/input'
+import { runtime } from '../../game/runtime'
 import { actions } from '../../net/actions'
 import { useGame } from '../../store/game'
 import { u, useNow } from '../format'
-import { Fancy } from '../kit'
+import { Button, Fancy } from '../kit'
 import { mapPreview } from '../mapPreview'
 import { t } from '../i18n'
 import PixelIcon from '../PixelIcon'
@@ -42,10 +43,10 @@ function ModeCard({ id, i, picked, note, onPick, sword, level, duel = true, comp
       <span className="mode-art" style={{ '--kc': m.color }}>
         <img src={kitArt(id)} alt="" loading="lazy" decoding="async" draggable={false} />
         {locked && (
-          <span className="kit-lock flex flex-col items-center justify-center">
-            <PixelIcon name="lock" size={u(30)} className="" />
-            <span className="mc-text" style={{ fontSize: u(15), color: '#ffff55' }}>
-              {t('LEVEL {n}', { n: kitLevel(id) })}
+          <span className="kit-lock flex items-center">
+            <PixelIcon name="lock" size={u(18)} className="" />
+            <span className="mc-text" style={{ fontSize: u(13), color: '#ffff55' }}>
+              {t('LV {n}', { n: kitLevel(id) })}
             </span>
           </span>
         )}
@@ -86,6 +87,7 @@ export function ModesPanel() {
   const phase = useGame((s) => s.phase)
   const sword = useGame((s) => s.profile.sword)
   const level = useGame((s) => s.profile.level)
+  const games = useGame((s) => s.profile.games || 0)
   const pick = (id) => {
     if (!kitUnlocked(id, level)) return
     actions.queue(id)
@@ -112,7 +114,9 @@ export function ModesPanel() {
           </button>
         </div>
         <span className="mc-note" style={{ fontSize: u(13) }}>
-          {t('1v1 duels · a real player first; nobody within 10 seconds and a bot steps in')}
+          {games < NEWBIE.duels
+            ? t('Your first {n} duels: a training bot you can beat - then real players!', { n: NEWBIE.duels - games })
+            : t('1v1 duels · a real player first; nobody within 10 seconds and a bot steps in')}
         </span>
         <div className="mode-grid overflow-y-auto">
           {KIT_ORDER.map((id, i) => (
@@ -141,9 +145,23 @@ export function KitPicker() {
   const sword = useGame((s) => s.profile.sword)
   const level = useGame((s) => s.profile.level)
   const panel = useGame((s) => s.panel)
+  // Your last kit: one tap (or R) and you're back in the fight with it.
+  const lastKit = useGame((s) => s.phase.mode)
+  const canRespawn = Boolean(MODES[lastKit]) && kitUnlocked(lastKit, level)
   useEffect(() => {
     exitPointerLock()
   }, [])
+  useEffect(() => {
+    if (!canRespawn || panel) return undefined
+    const onKey = (e) => {
+      if (e.code === 'KeyR' || e.code === 'Space') {
+        e.preventDefault()
+        actions.kit(lastKit)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [canRespawn, lastKit, panel])
   if (panel) return null
   return (
     <div className="absolute inset-0 z-20 flex items-center justify-center" style={{ background: 'rgba(8,4,20,0.45)' }}>
@@ -156,8 +174,14 @@ export function KitPicker() {
             {t('LOBBY')}
           </button>
         </div>
+        {canRespawn && (
+          <Button color="#3fae3a" className="respawn-btn" onClick={() => actions.kit(lastKit)}>
+            {t('RESPAWN')} <span style={{ color: '#fff6cf' }}>· {t(MODES[lastKit].name)}</span>
+            {!runtime.input.touch && <span className="respawn-key">[R]</span>}
+          </Button>
+        )}
         <span className="mc-note kit-note" style={{ fontSize: u(12) }}>
-          {t('Spirelands · free for all · kills heal you · click a kit')}
+          {canRespawn ? t('or pick another kit:') : t('Spirelands · free for all · kills heal you · click a kit')}
         </span>
         <div className="mode-grid kit-grid overflow-y-auto">
           {KIT_ORDER.map((id, i) => (

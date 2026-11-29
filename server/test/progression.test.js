@@ -140,3 +140,72 @@ test('kits unlock with your level: three to start, the rest one by one; a locked
   assert.equal(me.alive, true)
   assert.equal(me.kit, 'uhc')
 })
+
+
+test('newcomers: the first duels are against a rookie bot in a moment, never a veteran', async () => {
+  const { NEWBIE } = await import('../../shared/balance.js')
+  let t = NOW
+  const sent = []
+  const host = new GameHost({ send: (cid, type, payload) => sent.push({ cid, type, payload }), now: () => t, random: mulberry32(5), log: () => {} })
+  const tick = (ms) => {
+    for (let i = 0; i < ms; i += 50) {
+      t += 50
+      host.tick(0.05)
+    }
+  }
+  host.join('new', 'Newbie', { level: 1, rookie: true })
+  host.join('vet', 'Veteran', { level: 20, rookie: false })
+  host.message('new', 'queue', { mode: 'sword' })
+  host.message('vet', 'queue', { mode: 'sword' })
+  tick(NEWBIE.botDelayMs + 300)
+  // The newcomer is in a duel with a rookie bot; the veteran wasn't paired with them.
+  const nm = host.members.get('new')
+  assert.ok(nm.duel, 'the newcomer got a duel within a couple of seconds')
+  const arena = host.arenas.get(nm.duel)
+  assert.equal(arena.botLevel, 'rookie')
+  assert.ok(arena.fighters.some((id) => host.ents.get(id)?.bot), 'against a bot')
+  assert.equal(host.members.get('vet').duel, null, 'not against the veteran')
+  // A session: newcomer status lasts the first NEWBIE.duels duels.
+  const profile = createProfile('p', 'P')
+  const session = new PlayerSession(profile, { now: t, emit: () => {} })
+  assert.equal(session.look().rookie, true)
+  profile.games = NEWBIE.duels
+  assert.equal(session.look().rookie, false)
+})
+
+test('ranks: points for duels (real players count more) and kills; a loss never costs your rank', async () => {
+  const { RANKS, RANK_POINTS, rankOf } = await import('../../shared/balance.js')
+  assert.equal(rankOf(0), 0)
+  assert.equal(rankOf(RANKS[2].rp), 2)
+  assert.equal(rankOf(RANKS[2].rp - 1), 1)
+  const p = createProfile('u', 'U')
+  assert.equal(p.rp, 0)
+  let r = applyRoundResult(p, { kind: 'duel', win: true, vsBot: false }, NOW)
+  assert.equal(r.rp, RANK_POINTS.duelWin)
+  r = applyRoundResult(p, { kind: 'duel', win: true, vsBot: true }, NOW)
+  assert.equal(r.rp, RANK_POINTS.duelWinBot)
+  r = applyRoundResult(p, { kind: 'ffa', kills: 3, bounties: 1 }, NOW)
+  assert.equal(r.rp, 3 * RANK_POINTS.ffaKill + RANK_POINTS.bounty)
+  // Up to Stone: a rank-up.
+  p.rp = RANKS[1].rp - 5
+  r = applyRoundResult(p, { kind: 'duel', win: true, vsBot: false }, NOW)
+  assert.equal(r.rank, 1)
+  assert.equal(r.rankUp, 1)
+  // Losing at the bottom of Stone: points don't fall below it.
+  p.rp = RANKS[1].rp + 3
+  r = applyRoundResult(p, { kind: 'duel', win: false, vsBot: false }, NOW)
+  assert.equal(p.rp, RANKS[1].rp)
+  assert.equal(r.rp, -3)
+  assert.equal(r.rankUp, null)
+  // Saved and loaded again.
+  assert.equal(normalizeProfile(JSON.parse(JSON.stringify(p)), 'u', 'U').rp, RANKS[1].rp)
+  // The session tells everyone your rank, and says so when it goes up.
+  const events = []
+  const looks = []
+  const q = createProfile('s', 'S')
+  q.rp = RANKS[2].rp - 1
+  const session = new PlayerSession(q, { now: NOW, emit: (type, payload) => events.push({ type, payload }), onLook: (l) => looks.push(l) })
+  session.awardRound({ kind: 'duel', win: true, vsBot: false }, NOW)
+  assert.ok(events.some((e) => e.type === 'rankUp' && e.payload.rank === 2), 'rank up news')
+  assert.equal(looks.at(-1).rank, 2)
+})

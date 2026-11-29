@@ -87,6 +87,23 @@ saves are `shared/logic.js` profiles. The host checks every reported position
 back; reach, attack speed per weapon and dig time are checked too. `npm run loadtest` in
 `server/` drives fake players against a local server.
 
+## Newcomers, ranks, quick respawn, aim help
+
+- Newcomers: a player's first 3 duels are against a rookie bot (weaker than easy) that
+  steps in after 2 seconds, never a veteran - a first win, a level, a new kit. In
+  Spirelands, below level 3 bots hit them softer and only one bot hunts them at a time.
+- Bots turn at their own speed and only swing at someone in front of them (strafing round
+  a weaker bot works); easy bots are gentler; in Spirelands no more than two bots go after
+  one real player.
+- Ranks: Wood, Stone, Iron, Gold, Diamond, Cinder, Champion, from rank points (a duel win
+  over a real player +20, over a bot +6; a loss -10 / -3, never below the rank reached;
+  +2 a Spirelands kill, +4 a bounty). The rank shows on name tags (Stone and up), your name
+  tag, the lobby's level strip and the result card; a rank-up gets a banner.
+- Quick respawn: dead in Spirelands, one tap on RESPAWN (or R) brings you back with your
+  last kit; the kit picker is still there to change it.
+- Aim help on phones: while HIT is held, you turn toward the nearest enemy within 6 blocks
+  (the one most in front), so a fight isn't lost turning the camera with a thumb.
+
 ## Invite friends
 
 The lobby's INVITE tile (and an invite button in the corner during a fight) opens a

@@ -52,6 +52,7 @@ export const useGame = create((set, get) => ({
   touchUI: false,
   /** `{ ups: [{ level, cash, case? }], id }` right after levelling up. */
   levelUp: null,
+  rankUp: null,
   /** Big text in the middle of the screen: `{ text, sub, color, id }` (ROUND 2, FIGHT, round won). */
   banner: null,
   /** Knocked out: `{ kind: 'dead', by, how, mode: 'duel' | 'ffa' }`. */
@@ -121,6 +122,7 @@ export const useGame = create((set, get) => ({
     if (get().touchUI !== touchUI) set({ touchUI })
   },
   setLevelUp: (levelUp) => set({ levelUp: levelUp ? { ...levelUp, id: ++toastId } : null }),
+  setRankUp: (rankUp) => set({ rankUp: rankUp ? { ...rankUp, id: ++toastId } : null }),
   setCaseOpen: (caseOpen) => set({ caseOpen }),
 
   openPanel: (panel, panelData = null) => set({ panel, panelData }),

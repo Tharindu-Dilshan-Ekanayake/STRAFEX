@@ -33,6 +33,44 @@ const SWING_SEND_MS = 300
 const THROW_REPEAT_MS = 300
 /** Holding the button: one more swing this often (touch players, and lazy fingers). */
 const HOLD_REPEAT_MS = 250
+
+/**
+ * Aim help for phones: while HIT is held, you turn toward the nearest enemy close by (the
+ * one most in front of you), quickly but not in a snap, so a fight isn't lost turning the
+ * camera with a thumb. Mouse players aim for themselves.
+ */
+const ASSIST_RANGE = 6
+const ASSIST_TURN = 9
+function aimAssist(p, dt) {
+  const b = p.body
+  if (!b) return
+  const fx = -Math.sin(p.yaw)
+  const fz = -Math.cos(p.yaw)
+  let best = null
+  let bestScore = Infinity
+  for (const r of runtime.remotes.values()) {
+    if (runtime.myTeam >= 0 && r.team === runtime.myTeam) continue
+    const dx = r.x - b.x
+    const dz = r.z - b.z
+    const d = Math.hypot(dx, dz)
+    if (d > ASSIST_RANGE || d < 0.2 || Math.abs(r.y - b.y) > 3) continue
+    // Nearer is better, and so is more in front (1 ahead, -1 behind).
+    const score = d - ((dx * fx + dz * fz) / d) * 1.5
+    if (score < bestScore) {
+      bestScore = score
+      best = r
+    }
+  }
+  if (!best) return
+  const dx = best.x - b.x
+  const dz = best.z - b.z
+  const want = Math.atan2(-dx, -dz)
+  const diff = Math.atan2(Math.sin(want - p.yaw), Math.cos(want - p.yaw))
+  const step = ASSIST_TURN * dt
+  p.yaw += Math.max(-step, Math.min(step, diff))
+  const wantPitch = Math.atan2(best.y + 1.1 - (b.y + PLAYER.eye), Math.hypot(dx, dz))
+  p.pitch += Math.max(-step, Math.min(step, wantPitch - p.pitch))
+}
 /** Right click held this long eats (food) or drinks (potion). */
 const EAT_MS = { food: 1050, potion: 850 }
 
@@ -88,6 +126,7 @@ export default function Player() {
     p.pitch = Math.max(-1.55, Math.min(1.55, p.pitch - input.lookY))
     input.lookX = 0
     input.lookY = 0
+    if (input.touch && input.attack && runtime.zone === 'match') aimAssist(p, dt)
 
     const spectating = runtime.zone === 'spec'
     const frozen = Boolean(game.panel) || Boolean(game.caseOpen)
