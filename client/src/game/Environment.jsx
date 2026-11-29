@@ -58,6 +58,20 @@ const horizon = new Color()
 const sunCol = new Color('#fff3c4')
 const tmpCol = new Color()
 
+/**
+ * Draws a sky material on the far plane, whatever its real distance: the dome (400 out),
+ * the sun, the stars and the clouds sit far beyond the camera's far plane on LOW (72) and
+ * MEDIUM (170) and were clipped away - no clouds, no sun, a flat sky on LOW, and a big
+ * circle cut out of the dome on HIGH. Pinned to the far plane they're never clipped, and
+ * since they're drawn first without writing depth, the world still covers them.
+ */
+function atFarPlane(material, chunk = '#include <project_vertex>') {
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace(chunk, `${chunk}\n  gl_Position.z = gl_Position.w * 0.99999;`)
+  }
+  return material
+}
+
 function skyDome() {
   const geo = new SphereGeometry(400, 32, 16)
   geo.setAttribute('color', new Float32BufferAttribute(new Float32Array(geo.attributes.position.count * 3), 3))
@@ -133,12 +147,15 @@ export function Sky() {
   const scene = useThree((s) => s.scene)
   const { dome, sun, cloudMesh, stars, group } = useMemo(() => {
     const g = new Group()
-    const d = new Mesh(skyDome(), new MeshBasicMaterial({ vertexColors: true, side: BackSide, fog: false, depthWrite: false }))
+    const d = new Mesh(skyDome(), atFarPlane(new MeshBasicMaterial({ vertexColors: true, side: BackSide, fog: false, depthWrite: false })))
     d.renderOrder = -10
-    const sn = new Sprite(new SpriteMaterial({ map: glowTexture(), blending: AdditiveBlending, depthWrite: false, fog: false, transparent: true }))
+    d.frustumCulled = false
+    const sn = new Sprite(atFarPlane(new SpriteMaterial({ map: glowTexture(), blending: AdditiveBlending, depthWrite: false, fog: false, transparent: true }), '#include <logdepthbuf_vertex>'))
     sn.renderOrder = -9
+    sn.frustumCulled = false
     sn.scale.set(150, 150, 1)
-    const c = new InstancedMesh(cloudGeometry(), new MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.93, depthWrite: false, fog: false }), MAX_CLOUDS)
+    // Clouds: solid white (no blending to pay for on a weak GPU), one draw for all of them.
+    const c = new InstancedMesh(cloudGeometry(), atFarPlane(new MeshBasicMaterial({ vertexColors: true, depthWrite: false, fog: false })), MAX_CLOUDS)
     c.frustumCulled = false
     c.renderOrder = -8
     // Stars for Spirelands' nights: one draw, faded in as it gets dark.
@@ -152,8 +169,9 @@ export function Sky() {
     }
     const starGeo = new BufferGeometry()
     starGeo.setAttribute('position', new Float32BufferAttribute(starPos, 3))
-    const st = new Points(starGeo, new PointsMaterial({ color: '#ffffff', size: 2.2, sizeAttenuation: false, transparent: true, opacity: 0, depthWrite: false, fog: false }))
+    const st = new Points(starGeo, atFarPlane(new PointsMaterial({ color: '#ffffff', size: 2.2, sizeAttenuation: false, transparent: true, opacity: 0, depthWrite: false, fog: false })))
     st.renderOrder = -9
+    st.frustumCulled = false
     st.visible = false
     g.add(d, st, sn, c)
     return { dome: d, sun: sn, cloudMesh: c, stars: st, group: g }

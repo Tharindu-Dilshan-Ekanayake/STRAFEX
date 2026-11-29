@@ -123,6 +123,25 @@ export function QuickChat() {
 }
 
 /** The settings button, under your name tag, in the lobby and in a round alike. */
+/** Invite friends, from a fight too (the lobby has its own tile): opens the invite popup. */
+export function InviteButton() {
+  const open = useGame((s) => s.openPanel)
+  return (
+    <button
+      type="button"
+      className="mc-stone pointer-events-auto flex items-center justify-center"
+      title="Invite friends"
+      style={{ width: u(50), height: u(50), padding: 0 }}
+      onClick={() => {
+        exitPointerLock()
+        open('invite')
+      }}
+    >
+      <PixelIcon name="invite" size={u(30)} className="" />
+    </button>
+  )
+}
+
 export function SettingsButton() {
   const open = useGame((s) => s.openPanel)
   return (

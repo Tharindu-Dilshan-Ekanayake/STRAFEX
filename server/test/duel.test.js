@@ -200,6 +200,46 @@ test('a shield blocks hits from the front; an axe knocks it down', () => {
   assert.equal(b.blocking, false, "can't raise it while it's down")
 })
 
+test('in a duel every kit has a shield in the offhand, and a raised shield stops arrows from the front', async () => {
+  const { kitHotbar, MODE_IDS } = await import('../../shared/balance.js')
+  // Every kit, in a duel: one shield, in the left hand; a charm the offhand held is still in the hotbar.
+  for (const mode of MODE_IDS) {
+    const inv = kitHotbar(mode, { duel: true })
+    assert.equal(inv[OFFHAND]?.id, 'shield', `${mode}: shield in the offhand`)
+    assert.equal(inv.filter((s) => s?.id === 'shield').length, 1, `${mode}: just the one shield`)
+    const plain = kitHotbar(mode)
+    if (plain[OFFHAND]?.id === 'charm') assert.ok(inv.slice(0, HOTBAR).some((s) => s?.id === 'charm'), `${mode}: the charm moved to the hotbar`)
+  }
+  // Spirelands kits are as they were.
+  assert.equal(kitHotbar('sword')[OFFHAND], null)
+
+  const h = duelOf('sword')
+  const { host, a, b } = h
+  assert.equal(b.inv[OFFHAND]?.id, 'shield', 'the Sword kit has a shield in a duel too')
+  const c = h.arena.center
+  const shoot = () => {
+    a.inv[1] = { id: 'bow', n: 1 }
+    a.sel = 1
+    host.useItem(a, 1, [0, 0.03, 1], 1)
+    h.tick(800)
+  }
+  // Facing the archer, shield up (sword still in the right hand): the arrow is blocked.
+  Object.assign(a, { x: c.x, y: ARENA_FLOOR + 1, z: c.z - 3, yaw: Math.PI, hurtUntil: 0 })
+  Object.assign(b, { x: c.x, y: ARENA_FLOOR + 1, z: c.z + 3, yaw: 0, hurtUntil: 0 })
+  b.sel = 0
+  host.message('b', 'block', { on: true })
+  h.clock.t += COMBAT.shieldWindupMs + 10
+  const hp = b.hp
+  shoot()
+  assert.equal(b.hp, hp, 'no damage through the shield')
+  assert.ok(h.sent.some((m) => m.type === 'blocked' && m.payload.eid === b.eid), 'blocked')
+  // Turned away, the same arrow hurts.
+  Object.assign(b, { x: c.x, z: c.z + 3, yaw: Math.PI, hurtUntil: 0 })
+  h.clock.t += 500
+  shoot()
+  assert.ok(b.hp < hp, 'from behind the shield does nothing')
+})
+
 test('two hands: a shield in the offhand blocks with the sword still held; swap and swap hands', () => {
   const h = duelOf('uhc')
   const { host, arena, a, b } = h

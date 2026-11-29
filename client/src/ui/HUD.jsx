@@ -1,6 +1,6 @@
 import { useGame } from '../store/game'
 import { u } from './format'
-import { LevelUpBanner, Toasts, TopRight } from './hud/Corner'
+import { InviteButton, LevelUpBanner, Toasts, TopRight } from './hud/Corner'
 import { DailyNudge, LobbyMenu, ParkourTimer, PlayDock, PlayerCount, QueueBar, StationPrompt, WelcomeGift } from './hud/Lobby'
 import { InventoryPanel } from './hud/Inventory'
 import { KitPicker, MapVote, ModesPanel } from './hud/Modes'
@@ -71,7 +71,14 @@ export default function HUD() {
       {panel === 'inventory' && zone === 'match' && <InventoryPanel />}
       {/* Top right: your name, then Lobby (in a fight), chat and settings. The top left is
           kept clear for the host's logos. */}
-      <TopRight>{zone !== 'lobby' && <LeaveButton />}</TopRight>
+      <TopRight>
+        {zone !== 'lobby' && (
+          <>
+            <LeaveButton />
+            <InviteButton />
+          </>
+        )}
+      </TopRight>
       <LevelUpBanner />
       <Toasts />
     </div>

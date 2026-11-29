@@ -388,3 +388,54 @@ test('bots wear random Bloxity skins (whole outfits, only ones that look like pe
   const roster = h.sent.filter((m) => m.type === 'roster').at(-1).payload.list
   assert.ok(roster.filter((e) => e.bot).every((e) => e.look.includes('skinId')))
 })
+
+test('Spirelands: what you dig and build stays while you live, and mends once you die or leave', async () => {
+  const { FFA } = await import('../../shared/balance.js')
+  const { B } = await import('../../shared/voxel.js')
+  const h = makeHost()
+  const { host } = h
+  host.join('p', 'Pat', { level: 10 })
+  host.message('p', 'ffa', {})
+  host.message('p', 'kit', { mode: 'uhc' })
+  h.tick(200)
+  const me = host.entOf('p')
+  const arena = host.arenas.get('ffa')
+  const w = arena.world
+  // Dig the ground beside you, and build a block on top of it next door.
+  const gx = Math.floor(me.x) + 2
+  const gz = Math.floor(me.z)
+  const gy = w.surface(gx, gz)
+  const ground = w.get(gx, gy, gz)
+  host.breakBlock(arena, me, gx, gy, gz)
+  assert.equal(w.get(gx, gy, gz), B.AIR)
+  const px = gx
+  const pz = gz + 1
+  const py = w.surface(px, pz) + 1
+  me.inv[0] = { id: 'planks', n: 4 }
+  assert.ok(host.placeBlock(arena, me, px, py, pz, 0), 'placed')
+  // Long past the old 90 s timer, alive (the bots can't hurt you here): nothing grows back.
+  me.hurtUntil = Number.MAX_SAFE_INTEGER
+  h.tick(FFA.restoreMs + 15_000)
+  assert.equal(me.alive, true)
+  assert.equal(w.get(gx, gy, gz), B.AIR, 'still dug while you live')
+  assert.equal(w.get(px, py, pz), B.PLANKS, 'your block still stands')
+  // Die: it all mends a moment later.
+  me.hurtUntil = 0
+  host.kill(arena, me, null, 'void')
+  h.tick(FFA.mendMs + 300)
+  assert.equal(w.get(gx, gy, gz), ground, 'the ground came back after you died')
+  assert.equal(w.get(px, py, pz), B.AIR, 'your block crumbled')
+  // Back in with a kit, dig again, then leave for the lobby: mended too.
+  host.message('p', 'kit', { mode: 'uhc' })
+  h.tick(200)
+  const me2 = host.entOf('p')
+  const hx = Math.floor(me2.x) - 2
+  const hz = Math.floor(me2.z)
+  const hy = w.surface(hx, hz)
+  const ground2 = w.get(hx, hy, hz)
+  host.breakBlock(arena, me2, hx, hy, hz)
+  assert.equal(w.get(hx, hy, hz), B.AIR)
+  host.message('p', 'lobby', {})
+  h.tick(FFA.mendMs + 300)
+  assert.equal(w.get(hx, hy, hz), ground2, 'mended when you left')
+})

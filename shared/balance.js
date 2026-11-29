@@ -38,7 +38,14 @@ export const FFA = {
   maxPlayers: 30,
   /** A dead bot comes back after this. */
   botRespawnMs: 6_000,
-  /** Broken ground grows back and placed blocks crumble after this. */
+  /**
+   * What a player digs and builds stays as long as they're alive in Spirelands, and mends
+   * this long after they die or leave. Changes nobody owns (fire, a looted chest's spot)
+   * grow back after `restoreMs`.
+   */
+  mendMs: 2_000,
+  /** Blocks mended per tick at most (a big dig mends over a few ticks, never in one burst). */
+  mendPerTick: 40,
   restoreMs: 90_000,
   /** A kill heals the killer this much. */
   killHeal: 6,
@@ -473,8 +480,14 @@ export function nextKitUnlock(level) {
   return next
 }
 
-/** A fresh inventory from a kit: hotbar, bag and offhand (each stack its own object). */
-export function kitHotbar(modeId) {
+/**
+ * A fresh inventory from a kit: hotbar, bag and offhand (each stack its own object).
+ * In a duel every kit has a shield in the offhand (hold right click to block hits and
+ * arrows from the front): a shield on the hotbar moves there, and whatever the offhand
+ * held (a revive charm) takes a hotbar slot, where it still works - a full hotbar gives up
+ * a building block to the bag for it.
+ */
+export function kitHotbar(modeId, { duel = false } = {}) {
   const kit = MODES[modeId] || MODES.sword
   const inv = new Array(INV_SIZE).fill(null)
   kit.hotbar.forEach((slot, i) => {
@@ -484,6 +497,23 @@ export function kitHotbar(modeId) {
     if (slot && i < BAG) inv[HOTBAR + i] = { id: slot[0], n: slot[1] }
   })
   if (kit.offhand) inv[OFFHAND] = { id: kit.offhand[0], n: kit.offhand[1] }
+  if (duel && inv[OFFHAND]?.id !== 'shield') {
+    const moved = inv[OFFHAND]
+    const spare = inv.findIndex((s, i) => i < HOTBAR && s?.id === 'shield')
+    if (spare >= 0) inv[spare] = null
+    inv[OFFHAND] = { id: 'shield', n: 1 }
+    if (moved) {
+      let slot = inv.findIndex((s, i) => i < HOTBAR && !s)
+      if (slot < 0) {
+        // A full hotbar: the last building block goes to the bag to make room.
+        const blocks = inv.map((s, i) => (i < HOTBAR && ITEMS[s?.id]?.kind === 'block' ? i : -1)).filter((i) => i >= 0)
+        slot = blocks.length ? blocks[blocks.length - 1] : HOTBAR - 1
+        const free = inv.findIndex((s, i) => i >= HOTBAR && i < HOTBAR + BAG && !s)
+        if (free >= 0) inv[free] = inv[slot]
+      }
+      inv[slot] = moved
+    }
+  }
   return inv
 }
 

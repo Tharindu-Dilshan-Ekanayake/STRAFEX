@@ -657,6 +657,22 @@ canvas {
 .menu-btn.mc-stone {
   border-radius: calc(var(--u) * 3);
 }
+/* The invite tile stands out: a green frame. */
+.menu-btn.menu-btn-accent {
+  outline: calc(var(--u) * 3) solid #55d84a;
+  outline-offset: calc(var(--u) * -2);
+}
+/* The invite link: one line, selectable, in the pixel slot style. */
+.invite-link {
+  min-width: calc(var(--u) * 220);
+  padding: calc(var(--u) * 8) calc(var(--u) * 10);
+  font-size: calc(var(--u) * 14);
+  color: #fff;
+  background: #2a2438;
+  border: calc(var(--u) * 2) solid #000;
+  user-select: all;
+  pointer-events: auto;
+}
 @media (max-height: 520px) {
   .lobby-menu {
     top: calc(var(--u) * 70);
@@ -1447,7 +1463,7 @@ img.heart-low {
   left: 50% !important;
   transform: translateX(-50%);
   bottom: 10px;
-  grid-template-columns: repeat(6, auto);
+  grid-template-columns: repeat(7, auto);
   gap: calc(var(--u) * 3);
   padding: calc(var(--u) * 5);
   background: rgba(13, 10, 24, 0.42);

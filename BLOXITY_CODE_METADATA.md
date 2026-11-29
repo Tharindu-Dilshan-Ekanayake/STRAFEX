@@ -16,8 +16,9 @@ open sea: beaches with palms, a pier, a shipwreck, a lighthouse and islets round
 coast, a river, the ruined Spire Keep in the middle, slate spires joined by plank
 bridges, a village, ruins, ponds and jump pads, and a snowy pine forest on the mountain
 side (snow-capped grass, tall dark pines). Spirelands has day and night: a deep blue sky
-with big blocky clouds by day, real darkness at night where torches and campfires light
-the way. You can swim (hold jump to rise) and
+with big blocky clouds by day (on every quality preset: the sky is drawn on the far
+plane, so a short view distance never clips it), real darkness at night where torches and
+campfires light the way. You can swim (hold jump to rise) and
 climb back out onto the shore. Duels look for a real player
 first (anyone searching, any mode); nobody within 10 seconds and an easy bot steps in
 (searching from Spirelands waits for a real player). When an opponent is found both vote for one of six
@@ -25,13 +26,16 @@ arenas (Suncourt, Meadow, Mirage, Bastion, Glade, Dunes), then fight rounds unti
 someone reaches the mode's "first to" score; leaving mid-duel is a forfeit. In
 Spirelands you pick a kit, kills heal you and pay out, a three-kill streak puts a bounty
 on your head (whoever ends it earns extra), dying sends you back to the kit picker, and
-broken ground grows back. Easy bots keep it at ten fighters, one leaving for each real
+what you dig and build stays as long as you're alive, then mends two seconds after you
+die or leave (fire and looted chests grow back on their own timer). Easy bots keep it at ten fighters, one leaving for each real
 player who joins (1 player: 9 bots ... 9 players: 1 bot); from ten real players on it's
 people only, up to
 all 30 on the server (a full server: Legion's matchmaker starts another).
 
 Two hands: kits put a shield (or a revive charm) in the offhand, so right click blocks
-with the sword still held; E opens the whole inventory (armour, offhand, a 27-slot bag
+with the sword still held; in a duel every kit has a shield in the offhand (a charm it
+held moves to the hotbar, where it still works), and a raised shield stops arrows from
+the front as well as hits; E opens the whole inventory (armour, offhand, a 27-slot bag
 and the hotbar; click two slots to swap or stack them), F swaps the held item and the
 offhand. Right click uses the right hand's item if it does something, else the left's
 (eat an apple from the offhand without switching).
@@ -82,6 +86,14 @@ saves are `shared/logic.js` profiles. The host checks every reported position
 (`shared/movecheck.js`: speed budget, flying, walking through walls) and puts cheaters
 back; reach, attack speed per weapon and dig time are checked too. `npm run loadtest` in
 `server/` drives fake players against a local server.
+
+## Invite friends
+
+The lobby's INVITE tile (and an invite button in the corner during a fight) opens a
+popup with Boxity's invite link (`social.getInviteFriendsLink`, carrying the room you're
+in, so whoever opens it joins your server) to copy or share, and, signed in, your Boxity
+friends (`social.getFriends`, online ones first) with an INVITE button each
+(`social.inviteFriend`). See `client/src/ui/panels/Invite.jsx` and `bloxity/services.js`.
 
 ## Leaderboards
 

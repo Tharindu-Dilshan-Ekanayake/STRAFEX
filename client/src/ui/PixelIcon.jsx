@@ -61,6 +61,25 @@ const PIXEL_ICONS = {
     '.....kEEEEk.....',
     '......kkkk......',
   ],
+  /** Invite friends: a player and a green plus. */
+  invite: [
+    '................',
+    '................',
+    '..kkkkk.........',
+    '.ktttttk...kkk..',
+    '.ktktktk...kek..',
+    '.ktttttk.kkkekkk',
+    '..kkkkk..keeeeek',
+    '.kkkkkkk.kkkekkk',
+    'kBBBBBBBk..kek..',
+    'kBBBBBBBk..kkk..',
+    'kBBBBBBBk.......',
+    'kBBBBBBBk.......',
+    'kkkkkkkkk.......',
+    '................',
+    '................',
+    '................',
+  ],
   /** A locked kit: an iron padlock. */
   lock: [
     '................',

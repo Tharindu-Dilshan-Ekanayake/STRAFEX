@@ -568,6 +568,7 @@ export class GameHost {
     if (arena) {
       if (ent.alive && ent.lifeKills > 0) this.reward(ent, { kind: 'ffa', mode: ent.kit, win: false, kills: ent.lifeKills, hits: ent.stats.hits, bestCombo: ent.stats.best, bounties: ent.bounties || 0 })
       if (ent.alive) this.toArena(arena, 'feed', { k: '', v: ent.name, how: 'left' })
+      this.releaseEdits(arena, ent.eid)
     }
     ent.alive = false
     this.toLobby(ent)
@@ -628,7 +629,7 @@ export class GameHost {
       if (!e) return
       const s = gen.spawns[i]
       const yaw = Math.atan2(-(gen.center.x - s.x), -(gen.center.z - s.z))
-      this.equip(e, arena.mode)
+      this.equip(e, arena.mode, { duel: true })
       e.zone = 'match'
       e.arena = arena.key
       e.alive = true
@@ -646,10 +647,10 @@ export class GameHost {
     this.rosterDirty = true
   }
 
-  /** Kit, armour and health for a fight. */
-  equip(e, mode) {
+  /** Kit, armour and health for a fight (a duel's kits carry a shield in the offhand). */
+  equip(e, mode, { duel = false } = {}) {
     e.kit = mode
-    e.inv = kitHotbar(mode)
+    e.inv = kitHotbar(mode, { duel })
     e.sel = 0
     e.armor = kitArmor(mode)
     e.hp = HP
@@ -815,6 +816,7 @@ export class GameHost {
       })) this.closeDuel(arena)
     } else if (arena.kind === 'ffa') {
       if (ent.alive && ent.lifeKills > 0) this.reward(ent, { kind: 'ffa', mode: ent.kit, win: false, kills: ent.lifeKills, hits: ent.stats.hits, bestCombo: ent.stats.best, bounties: ent.bounties || 0 })
+      this.releaseEdits(arena, ent.eid)
       ent.alive = false
       this.toArena(arena, 'feed', { k: '', v: ent.name, how: why === 'left' ? 'left' : why })
     }
@@ -851,6 +853,9 @@ export class GameHost {
       protect: false,
       orig: new Map(),
       restore: [],
+      // Each player's own digging and building (eid -> cell keys), mended when they die or leave.
+      edited: new Map(),
+      mend: [],
       botLevel: 'easy',
     }
     this.arenas.set('ffa', arena)
@@ -925,6 +930,7 @@ export class GameHost {
       bots.sort((a, b) => Number(a.alive) - Number(b.alive))
       for (const b of bots.slice(0, bots.length - want)) {
         if (b.alive) this.toArena(arena, 'feed', { k: '', v: b.name, how: 'left' })
+        this.releaseEdits(arena, b.eid)
         this.ents.delete(b.eid)
       }
       this.rosterDirty = true
@@ -940,23 +946,22 @@ export class GameHost {
         this.spawnFfa(arena, b, BOT_KITS[Math.floor(this.random() * BOT_KITS.length)])
       }
     }
+    // The world mends itself (even with nobody on the island): what nobody owns grows back
+    // on a timer; a player's digging and building once they've died or left - a few dozen
+    // blocks a tick at most.
+    while (arena.restore.length && arena.restore[0].at <= now) {
+      const r = arena.restore.shift()
+      if (!this.mendCell(arena, r.key)) arena.restore.push({ key: r.key, at: now + 5000 })
+    }
+    let budget = FFA.mendPerTick
+    while (budget > 0 && arena.mend.length && arena.mend[0].at <= now) {
+      const r = arena.mend.shift()
+      budget -= 1
+      if (!this.mendCell(arena, r.key)) arena.mend.push({ key: r.key, at: now + 5000 })
+    }
     if (!humans && !bots.length) return
     this.tickFighters(arena, dt, now)
     this.tickChests(arena, now)
-    // The world mends itself: broken ground grows back, placed blocks crumble.
-    while (arena.restore.length && arena.restore[0].at <= now) {
-      const r = arena.restore.shift()
-      const orig = arena.orig.get(r.key)
-      if (orig === undefined) continue
-      const [x, y, z] = unpackKey(r.key)
-      if (orig !== B.AIR && [...this.ents.values()].some((e) => e.arena === arena.key && e.alive && cellOverlapsBody(x, y, z, e.x, e.y, e.z))) {
-        arena.restore.push({ key: r.key, at: now + 5000 })
-        continue
-      }
-      arena.orig.delete(r.key)
-      arena.placed.delete(r.key)
-      this.setBlock(arena, x, y, z, orig, true)
-    }
   }
 
   // --- The fight ------------------------------------------------------------------------
@@ -1378,8 +1383,8 @@ export class GameHost {
   breakBlock(arena, ent, x, y, z) {
     const id = arena.world.get(x, y, z)
     // Flames just go out (and don't grow back with the world).
-    this.setBlock(arena, x, y, z, B.AIR, id === B.FIRE)
-    if (BLOCKS[arena.world.get(x, y + 1, z)]?.render === 'cross') this.setBlock(arena, x, y + 1, z, B.AIR, arena.world.get(x, y + 1, z) === B.FIRE)
+    this.setBlock(arena, x, y, z, B.AIR, id === B.FIRE, false, ent.eid)
+    if (BLOCKS[arena.world.get(x, y + 1, z)]?.render === 'cross') this.setBlock(arena, x, y + 1, z, B.AIR, arena.world.get(x, y + 1, z) === B.FIRE, false, ent.eid)
     if (isCrystal(id)) {
       this.explode(arena, x + 0.5, y + 0.5, z + 0.5, ent.eid)
       return
@@ -1405,7 +1410,7 @@ export class GameHost {
     if (!this.canPlaceAt(arena, x, y, z, false, true)) return false
     ent.inv[index] = { id: 'bucket', n: 1 }
     ent.dirty = true
-    this.setBlock(arena, x, y, z, B.WATER)
+    this.setBlock(arena, x, y, z, B.WATER, false, false, ent.eid)
     arena.placed.add(blockKey(x, y, z))
     this.douse(arena, x + 0.5, y + 0.5, z + 0.5)
     this.toWatchers(ent, 'swing', { eid: ent.eid })
@@ -1432,7 +1437,7 @@ export class GameHost {
     const z = Math.floor(num(p.z, NaN))
     if (!Number.isFinite(x + y + z) || arena.world.get(x, y, z) !== B.WATER || !this.inReach(ent, x, y, z)) return
     const key = blockKey(x, y, z)
-    if (arena.placed.has(key)) this.setBlock(arena, x, y, z, B.AIR)
+    if (arena.placed.has(key)) this.setBlock(arena, x, y, z, B.AIR, false, false, ent.eid)
     ent.inv[index] = { id: 'water_bucket', n: 1 }
     ent.dirty = true
     this.toWatchers(ent, 'swing', { eid: ent.eid })
@@ -1491,7 +1496,7 @@ export class GameHost {
     const crystal = item.kind === 'crystal'
     if (!this.canPlaceAt(arena, x, y, z, crystal)) return false
     this.take(ent, index, 1)
-    this.setBlock(arena, x, y, z, crystal ? B.CRYSTAL : item.block)
+    this.setBlock(arena, x, y, z, crystal ? B.CRYSTAL : item.block, false, false, ent.eid)
     arena.placed.add(blockKey(x, y, z))
     this.toWatchers(ent, 'swing', { eid: ent.eid })
     return true
@@ -1513,14 +1518,14 @@ export class GameHost {
           if (arena.protect && !arena.placed.has(key)) continue
           if (isCrystal(id)) {
             // Chain: the crystal next door goes too, a moment later.
-            this.setBlock(arena, x, y, z, B.AIR)
+            this.setBlock(arena, x, y, z, B.AIR, false, false, owner)
             arena.chain = arena.chain || []
             arena.chain.push({ x: x + 0.5, y: y + 0.5, z: z + 0.5, owner })
             continue
           }
           const def = BLOCKS[id]
           if (!Number.isFinite(def.hard) || def.hard >= 2.4 || isWater(id)) continue
-          this.setBlock(arena, x, y, z, B.AIR)
+          this.setBlock(arena, x, y, z, B.AIR, false, false, owner)
         }
       }
     }
@@ -2028,6 +2033,7 @@ export class GameHost {
       } else if (target.bot) {
         target.respawnAt = this.now() + FFA.botRespawnMs
       }
+      this.releaseEdits(arena, target.eid)
       this.track('ffa_death', { how, byBot: Boolean(killer?.bot), kit: target.kit, bot: Boolean(target.bot) })
     }
   }
@@ -2059,7 +2065,12 @@ export class GameHost {
 
   // --- World ------------------------------------------------------------------------------
 
-  setBlock(arena, x, y, z, id, restoring = false, fromWater = false) {
+  /**
+   * Changes a block and tells everyone. In Spirelands the world remembers what was there:
+   * a change made `by` a player (eid) stays until they die or leave (releaseEdits), any
+   * other change grows back after FFA.restoreMs.
+   */
+  setBlock(arena, x, y, z, id, restoring = false, fromWater = false, by = 0) {
     const before = arena.world.get(x, y, z)
     if (!arena.world.set(x, y, z, id)) return
     // A change by water itself wakes its own neighbours; any other change next to water
@@ -2077,8 +2088,36 @@ export class GameHost {
     arena.pending.push(x, y, z, id)
     if (arena.kind === 'ffa' && !restoring && !arena.orig.has(key)) {
       arena.orig.set(key, before)
-      arena.restore.push({ key, at: this.now() + FFA.restoreMs })
+      if (by && this.ents.get(by)?.arena === arena.key) {
+        let mine = arena.edited.get(by)
+        if (!mine) arena.edited.set(by, (mine = new Set()))
+        mine.add(key)
+      } else arena.restore.push({ key, at: this.now() + FFA.restoreMs })
     }
+  }
+
+  /** `eid` died or left Spirelands: everything they dug and built mends shortly. */
+  releaseEdits(arena, eid) {
+    const mine = arena?.edited?.get(eid)
+    if (!mine) return
+    arena.edited.delete(eid)
+    const at = this.now() + FFA.mendMs
+    for (const key of mine) arena.mend.push({ key, at })
+  }
+
+  /**
+   * Puts one remembered cell back as it was. Returns false to try again later (someone is
+   * standing where a block would come back).
+   */
+  mendCell(arena, key) {
+    const orig = arena.orig.get(key)
+    if (orig === undefined) return true
+    const [x, y, z] = unpackKey(key)
+    if (orig !== B.AIR && [...this.ents.values()].some((e) => e.arena === arena.key && e.alive && cellOverlapsBody(x, y, z, e.x, e.y, e.z))) return false
+    arena.orig.delete(key)
+    arena.placed.delete(key)
+    this.setBlock(arena, x, y, z, orig, true)
+    return true
   }
 
   /** The client guessed wrong: put its copy of the block back. */

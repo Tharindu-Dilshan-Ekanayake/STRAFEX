@@ -161,9 +161,9 @@ export function QueueBar() {
   )
 }
 
-function MenuButton({ label, short, icon, badge, onClick }) {
+function MenuButton({ label, short, icon, badge, accent = false, onClick }) {
   return (
-    <button type="button" className="mc-stone menu-btn relative flex flex-col items-center justify-center" onClick={onClick}>
+    <button type="button" className={`mc-stone menu-btn relative flex flex-col items-center justify-center ${accent ? 'menu-btn-accent' : ''}`} onClick={onClick}>
       <PixelIcon name={icon} size={u(36)} className="" />
       <span className="menu-label">{label}</span>
       <span className="menu-label-short">{short || label}</span>
@@ -187,6 +187,7 @@ export function LobbyMenu() {
   }
   return (
     <div className="lobby-menu pointer-events-auto absolute" style={{ left: u(14), gap: u(12) }}>
+      <MenuButton label={t('INVITE')} icon="invite" accent onClick={() => go('invite')} />
       <MenuButton label={t('SHOP')} icon="shop" onClick={() => go('shop')} />
       <MenuButton label={t('CASES')} icon="chest" onClick={() => go('cases', { caseId: 'cape' })} />
       <MenuButton label={t('BACKPACK')} short={t('BAG')} icon="backpack" onClick={() => go('backpack')} />
