@@ -31,7 +31,7 @@ export const PRESETS = {
     colorGrade: 1,
     viewDistance: 72,
     fogNear: 28,
-    cloudCount: 10,
+    cloudCount: 64,
     /** Max side of any generated texture. */
     maxTexture: 512,
     /** Other players drawn this far; names shown this far. */
@@ -69,7 +69,7 @@ export const PRESETS = {
     colorGrade: 1,
     viewDistance: 170,
     fogNear: 70,
-    cloudCount: 18,
+    cloudCount: 64,
     maxTexture: 1024,
     remoteDrawDistance: 140,
     avatarCount: 15,
@@ -96,7 +96,7 @@ export const PRESETS = {
     colorGrade: 1,
     viewDistance: 260,
     fogNear: 120,
-    cloudCount: 40,
+    cloudCount: 64,
     maxTexture: 1024,
     remoteDrawDistance: 140,
     avatarCount: 19,

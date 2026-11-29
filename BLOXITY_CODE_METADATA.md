@@ -14,7 +14,11 @@ queue for a 1v1 duel in one of nine modes (each a kit: STRAFEX, Sword, Axe, Crys
 UHC, Mace, Spear Mace, Pot, SMP) or drop into Spirelands, a free-for-all island in the
 open sea: beaches with palms, a pier, a shipwreck, a lighthouse and islets round the
 coast, a river, the ruined Spire Keep in the middle, slate spires joined by plank
-bridges, a village, ruins, ponds and jump pads. You can swim (hold jump to rise) and
+bridges, a village, ruins, ponds and jump pads, and a snowy pine forest on the mountain
+side (snow-capped grass, tall dark pines). Spirelands has day and night: a deep blue sky
+with big blocky clouds by day (on every quality preset: the sky is drawn on the far
+plane, so a short view distance never clips it), real darkness at night where torches and
+campfires light the way. You can swim (hold jump to rise) and
 climb back out onto the shore. Duels look for a real player
 first (anyone searching, any mode); nobody within 10 seconds and an easy bot steps in
 (searching from Spirelands waits for a real player). When an opponent is found both vote for one of six
@@ -22,13 +26,16 @@ arenas (Suncourt, Meadow, Mirage, Bastion, Glade, Dunes), then fight rounds unti
 someone reaches the mode's "first to" score; leaving mid-duel is a forfeit. In
 Spirelands you pick a kit, kills heal you and pay out, a three-kill streak puts a bounty
 on your head (whoever ends it earns extra), dying sends you back to the kit picker, and
-broken ground grows back. Easy bots keep it at ten fighters, one leaving for each real
+what you dig and build stays as long as you're alive, then mends two seconds after you
+die or leave (fire and looted chests grow back on their own timer). Easy bots keep it at ten fighters, one leaving for each real
 player who joins (1 player: 9 bots ... 9 players: 1 bot); from ten real players on it's
 people only, up to
 all 30 on the server (a full server: Legion's matchmaker starts another).
 
 Two hands: kits put a shield (or a revive charm) in the offhand, so right click blocks
-with the sword still held; E opens the whole inventory (armour, offhand, a 27-slot bag
+with the sword still held; in a duel every kit has a shield in the offhand (a charm it
+held moves to the hotbar, where it still works), and a raised shield stops arrows from
+the front as well as hits; E opens the whole inventory (armour, offhand, a 27-slot bag
 and the hotbar; click two slots to swap or stack them), F swaps the held item and the
 offhand. Right click uses the right hand's item if it does something, else the left's
 (eat an apple from the offhand without switching).
@@ -60,7 +67,12 @@ revive charm saves you from one killing blow. The HUD shows keystrokes with clic
 second, armour durability and your hits, combo and damage.
 
 Progression: duels and Spirelands lives give cash and XP (playing, winning, kills, hits,
-bounties); every level pays cash and every fifth a free case. Three daily quests per
+bounties); every level pays cash and every fifth a free case. Kits unlock with your
+level: STRAFEX, Sword and UHC from the start, then Axe (2), Pot (3), SMP (4), Mace (5),
+Crystal (6) and Spear Mace (8); a locked kit shows a padlock and its level, the server
+refuses it, and the level-up banner names each kit it opens. The lobby is one dock at the
+bottom: your level, XP bar, cash and next kit unlock over two big buttons, FFA and DUELS.
+A new day pops up the daily reward (a 7-day streak, $100 up to $600). Three daily quests per
 player pay cash and XP the moment they're done. Levels show on name tags. Cases unlock
 kill effects (a burst in your colours where your victim stood; they use the save's old
 cape slots, case and Gems skus, so nothing anyone owned was lost) and sword skins. Quick chat (T or the chat button) sends one of ten fixed lines to everyone
@@ -74,6 +86,14 @@ saves are `shared/logic.js` profiles. The host checks every reported position
 (`shared/movecheck.js`: speed budget, flying, walking through walls) and puts cheaters
 back; reach, attack speed per weapon and dig time are checked too. `npm run loadtest` in
 `server/` drives fake players against a local server.
+
+## Invite friends
+
+The lobby's INVITE tile (and an invite button in the corner during a fight) opens a
+popup with Boxity's invite link (`social.getInviteFriendsLink`, carrying the room you're
+in, so whoever opens it joins your server) to copy or share, and, signed in, your Boxity
+friends (`social.getFriends`, online ones first) with an INVITE button each
+(`social.inviteFriend`). See `client/src/ui/panels/Invite.jsx` and `bloxity/services.js`.
 
 ## Leaderboards
 
@@ -125,11 +145,13 @@ body parts, hats / hair / masks / back items / accessories, body proportions, or
 own uploaded character (`characterId`). The client sends `look { equipped, proportions }`
 when it joins and whenever the outfit changes; the host cleans it (small objects of short
 strings and numbers) and shares it in the roster, so every client dresses everyone the
-same. Bots wear the base body. Each avatar is posed in code for walking, sprinting,
+same. Bots wear a random Bloxity skin, only from the ones that look like people (57 of
+the 109: no plain colours, patterns or animals). Each avatar is posed in code for walking, sprinting,
 sneaking, jumping, weapon swings, raising a shield and looking up and down, carries the
 held item in its right hand and the equipped cape on its back. Until an avatar has loaded (or if its
-assets fail), a blocky stand-in is drawn. The nearest 4 / 10 / 12 characters (LOW /
-MEDIUM / HIGH) are avatars; anyone further away is a blocky figure.
+assets fail), a blocky stand-in is drawn. Everyone drawn is their avatar while the frame
+stays under the quality preset's draw-call budget; past it the farthest fall back to the
+blocky figure until there's room again.
 
 ## Server environment
 

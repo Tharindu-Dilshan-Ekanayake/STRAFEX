@@ -444,41 +444,63 @@ canvas {
   }
 }
 
-/* The lobby's play buttons: square-cornered and blocky, with Minecraft-style lettering
-   (a pixel font, white with a hard dark shadow down and to the right). */
-.play-btn.mc-btn {
+/*
+ * The play dock, bottom centre of the lobby: your level strip over two big blocky play
+ * buttons (Spirelands and Duels) with Minecraft-style lettering - a pixel font, white with
+ * a hard dark shadow. Phones: smaller, above the menu bar (landscape) or under the name
+ * tag (portrait), clear of the move stick and the action buttons.
+ */
+.play-dock {
+  --big-icon: calc(var(--u) * 56);
+  left: 50%;
+  bottom: calc(var(--u) * 16);
+  transform: translateX(-50%);
+  gap: calc(var(--u) * 10);
+  width: max-content;
+  max-width: calc(100vw - 24px);
+}
+.play-dock-row {
+  gap: calc(var(--u) * 14);
+}
+.big-play.mc-btn {
   display: flex;
   align-items: center;
-  gap: calc(var(--u) * 10);
-  padding: calc(var(--u) * 8) calc(var(--u) * 20) calc(var(--u) * 8) calc(var(--u) * 12);
+  gap: calc(var(--u) * 14);
+  min-width: calc(var(--u) * 300);
+  padding: calc(var(--u) * 14) calc(var(--u) * 28) calc(var(--u) * 14) calc(var(--u) * 18);
   border-radius: calc(var(--u) * 4);
   border-width: calc(var(--u) * 4);
   border-color: #1b1430;
   box-shadow:
-    0 calc(var(--u) * 6) 0 rgba(16, 10, 34, 0.7),
-    0 calc(var(--u) * 10) calc(var(--u) * 16) rgba(0, 0, 0, 0.3),
-    inset calc(var(--u) * 3) calc(var(--u) * 3) 0 rgba(255, 255, 255, 0.35),
-    inset calc(var(--u) * -3) calc(var(--u) * -4) 0 rgba(0, 0, 0, 0.25);
-  font-family: 'Silkscreen', system-ui, sans-serif;
+    0 calc(var(--u) * 7) 0 rgba(16, 10, 34, 0.7),
+    0 calc(var(--u) * 12) calc(var(--u) * 18) rgba(0, 0, 0, 0.3),
+    inset calc(var(--u) * 4) calc(var(--u) * 4) 0 rgba(255, 255, 255, 0.35),
+    inset calc(var(--u) * -4) calc(var(--u) * -5) 0 rgba(0, 0, 0, 0.25);
   text-shadow: none;
 }
-.play-title,
-.play-sub {
+.big-play:hover {
+  filter: brightness(1.08);
+}
+.big-play:hover .play-icon {
+  animation: icon-wiggle 0.4s ease-in-out;
+}
+.big-title,
+.big-sub {
   font-family: 'Silkscreen', system-ui, sans-serif;
   font-weight: 700;
   line-height: 1;
   color: #ffffff;
-  text-shadow: 0.12em 0.12em 0 rgba(40, 28, 10, 0.75);
-  letter-spacing: 0.02em;
+  text-shadow: 0.1em 0.1em 0 rgba(30, 20, 8, 0.75);
+  letter-spacing: 0.03em;
   white-space: nowrap;
 }
-.play-title {
-  font-size: calc(var(--u) * 24);
+.big-title {
+  font-size: calc(var(--u) * 44);
 }
-.play-sub {
-  margin-top: calc(var(--u) * 4);
-  font-size: calc(var(--u) * 12);
-  color: #fff3c2;
+.big-sub {
+  margin-top: calc(var(--u) * 6);
+  font-size: calc(var(--u) * 14);
+  color: #fff6cf;
 }
 .play-icon {
   flex: none;
@@ -495,12 +517,85 @@ canvas {
     transform: rotate(8deg) scale(1.08);
   }
 }
-@media (orientation: portrait), (max-width: 760px) {
-  .play-title {
-    font-size: calc(var(--u) * 18);
+@keyframes icon-wiggle {
+  25% {
+    transform: rotate(-8deg) scale(1.08);
   }
-  .play-btn.mc-btn {
-    padding: calc(var(--u) * 6) calc(var(--u) * 12) calc(var(--u) * 6) calc(var(--u) * 8);
+  75% {
+    transform: rotate(8deg) scale(1.08);
+  }
+}
+
+/* Your level: LV badge, XP bar, cash; the next kit to unlock underneath. */
+.level-strip {
+  width: 100%;
+  min-width: calc(var(--u) * 420);
+  padding: calc(var(--u) * 7) calc(var(--u) * 12);
+  gap: calc(var(--u) * 5);
+}
+.level-badge {
+  font-size: calc(var(--u) * 22);
+  color: #ffff55;
+  white-space: nowrap;
+}
+.lvl-xp {
+  height: calc(var(--u) * 20);
+  min-width: calc(var(--u) * 120);
+  background: #2a2438;
+  border: calc(var(--u) * 2) solid #000;
+  box-shadow: inset 0 calc(var(--u) * 2) 0 rgba(0, 0, 0, 0.4);
+}
+.lvl-xp-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: linear-gradient(180deg, #a8ff60 0%, #55d430 55%, #3a9c1f 100%);
+  transition: width 0.5s ease;
+}
+.lvl-xp-text {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: calc(var(--u) * 12);
+}
+.next-unlock {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--u) * 5);
+  font-size: calc(var(--u) * 13);
+  color: #e8e8e8;
+  white-space: nowrap;
+}
+
+/* Phones, landscape: the dock above the menu bar, between the stick and the buttons. */
+.touch-ui .play-dock {
+  --big-icon: calc(var(--u) * 40);
+  bottom: calc(10px + var(--slot) + var(--u) * 16);
+  gap: calc(var(--u) * 6);
+}
+.touch-ui .big-play.mc-btn {
+  min-width: calc(var(--u) * 210);
+  padding: calc(var(--u) * 10) calc(var(--u) * 18) calc(var(--u) * 10) calc(var(--u) * 12);
+  gap: calc(var(--u) * 10);
+}
+.touch-ui .big-title {
+  font-size: calc(var(--u) * 34);
+}
+.touch-ui .big-sub {
+  font-size: calc(var(--u) * 12);
+}
+.touch-ui .level-strip {
+  min-width: 0;
+  padding: calc(var(--u) * 5) calc(var(--u) * 10);
+}
+/* Portrait: up top, under the name tag; the stick and buttons keep the bottom. */
+@media (orientation: portrait) {
+  .play-dock,
+  .touch-ui .play-dock {
+    bottom: auto;
+    top: calc(var(--u) * 150);
   }
 }
 
@@ -561,6 +656,22 @@ canvas {
 }
 .menu-btn.mc-stone {
   border-radius: calc(var(--u) * 3);
+}
+/* The invite tile stands out: a green frame. */
+.menu-btn.menu-btn-accent {
+  outline: calc(var(--u) * 3) solid #55d84a;
+  outline-offset: calc(var(--u) * -2);
+}
+/* The invite link: one line, selectable, in the pixel slot style. */
+.invite-link {
+  min-width: calc(var(--u) * 220);
+  padding: calc(var(--u) * 8) calc(var(--u) * 10);
+  font-size: calc(var(--u) * 14);
+  color: #fff;
+  background: #2a2438;
+  border: calc(var(--u) * 2) solid #000;
+  user-select: all;
+  pointer-events: auto;
 }
 @media (max-height: 520px) {
   .lobby-menu {
@@ -1241,11 +1352,8 @@ img.heart-low {
 
 /* --- Touch layout (phones, tablets): smaller lobby buttons, nothing on top of anything --------
  * Set by TouchControls (body.touch-ui). The lobby menu shrinks so it stays clear of the vote
- * in the middle; the wallet moves to the bottom centre, away from the move stick.
+ * in the middle; the play dock sits above it, away from the move stick.
  */
-.touch-ui .wallet > * {
-  font-size: calc(var(--u) * 22) !important;
-}
 /* Short landscape phones: the vote shrinks a little more to clear the menu and name tag. */
 @media (orientation: landscape) and (max-height: 520px) {
   .touch-ui .vote-panel {
@@ -1344,8 +1452,8 @@ img.heart-low {
 }
 
 /* --- Phones: the lobby menu is a bar at the bottom, like the hotbar in a round ---------------
- * Same tray, same place, same tile size as the hotbar slots (--slot); short labels. The wallet
- * sits just above it (where the hearts go in a round), the case prompt above that.
+ * Same tray, same place, same tile size as the hotbar slots (--slot); short labels. The play
+ * dock sits just above it, the case prompt above that.
  */
 .menu-label-short {
   display: none;
@@ -1355,7 +1463,7 @@ img.heart-low {
   left: 50% !important;
   transform: translateX(-50%);
   bottom: 10px;
-  grid-template-columns: repeat(6, auto);
+  grid-template-columns: repeat(7, auto);
   gap: calc(var(--u) * 3);
   padding: calc(var(--u) * 5);
   background: rgba(13, 10, 24, 0.42);
@@ -1383,16 +1491,13 @@ img.heart-low {
   line-height: 1;
   white-space: nowrap;
 }
-.touch-ui .wallet {
-  left: 50% !important;
-  bottom: calc(10px + var(--slot) + var(--u) * 22) !important;
-  transform: translateX(-50%);
-  flex-direction: row;
-  align-items: baseline;
-  gap: calc(var(--u) * 18) !important;
-}
 .touch-ui .station-prompt {
-  bottom: calc(10px + var(--slot) + var(--u) * 70) !important;
+  bottom: calc(10px + var(--slot) + var(--u) * 190) !important;
+}
+@media (orientation: portrait) {
+  .touch-ui .station-prompt {
+    bottom: calc(10px + var(--slot) + var(--u) * 70) !important;
+  }
 }
 
 @media (orientation: landscape) and (max-height: 340px) {
@@ -1525,6 +1630,24 @@ img.heart-low {
 }
 .mode-card:hover .mode-art img {
   transform: scale(1.06);
+}
+/* A kit above your level: greyed, a padlock and the level it opens at. */
+.mode-card.locked {
+  cursor: not-allowed;
+}
+.mode-card.locked .mode-art img {
+  filter: grayscale(1) brightness(0.55);
+  transform: none;
+}
+.mode-card.locked > :not(.mode-art) {
+  opacity: 0.55;
+}
+.kit-lock {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  gap: calc(var(--u) * 2);
+  background: rgba(10, 6, 24, 0.25);
 }
 .craft-row {
   width: 100%;

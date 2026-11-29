@@ -54,7 +54,7 @@ test('the lobby has room for a full server, and everything stands on solid groun
 
 test('the parkour pays once a day, only from the top, and the lobby hears about it', () => {
   const h = makeHost()
-  h.host.join('a', 'Ann')
+  h.host.join('a', 'Ann', { level: 10 })
   const me = h.host.entOf('a')
   const f = h.host.lobby.parkour.finish
   // Not at the top: nothing.
@@ -81,8 +81,8 @@ test('the parkour pays once a day, only from the top, and the lobby hears about 
 
 test('Spirelands: a streak puts a bounty up, ending it pays, and kill effects burst', () => {
   const h = makeHost()
-  h.host.join('a', 'Ann')
-  h.host.join('b', 'Bo')
+  h.host.join('a', 'Ann', { level: 10 })
+  h.host.join('b', 'Bo', { level: 10 })
   for (const cid of ['a', 'b']) {
     h.host.message(cid, 'ffa', {})
     h.host.message(cid, 'kit', { mode: 'sword' })
@@ -135,7 +135,7 @@ test('jump pads throw you up, and the movement check lets that through', () => {
 
 test('bots are easy: duels and Spirelands', () => {
   const h = makeHost()
-  h.host.join('a', 'Ann')
+  h.host.join('a', 'Ann', { level: 10 })
   h.host.message('a', 'queue', { mode: 'sword' })
   h.tick(DUEL.soloBotMs + 100)
   const duel = [...h.host.arenas.values()].find((x) => x.kind === 'duel')
@@ -195,7 +195,7 @@ test('Spirelands loot chests: open one for gear, it is gone, and it fills again 
   const { B } = await import('../../shared/voxel.js')
   const h = makeHost()
   const { host } = h
-  host.join('a', 'Ann')
+  host.join('a', 'Ann', { level: 10 })
   host.message('a', 'ffa', {})
   host.message('a', 'kit', { mode: 'sword' })
   h.tick(200)
@@ -235,7 +235,7 @@ test('jump berries: bushes on the island; break one for berries, eat one and jum
   assert.ok(EFFECTS.leap.jumpMul ** 2 >= 9.5, 'about ten times the height')
   const h = makeHost()
   const { host } = h
-  host.join('a', 'Ann')
+  host.join('a', 'Ann', { level: 10 })
   host.message('a', 'ffa', {})
   host.message('a', 'kit', { mode: 'sword' })
   h.tick(200)
@@ -271,7 +271,7 @@ test('a full server: looks go out only when they change, kills send a small upda
   assert.equal(st[i + 3], 0, 'they show as down')
   // Someone new: the full roster, looks and all.
   h.sent.length = 0
-  host.join('p9', 'P9')
+  host.join('p9', 'P9', { level: 10 })
   h.tick(400)
   assert.ok(h.sent.some((m) => m.type === 'roster'))
   // Snapshots in Spirelands: someone far across the island is left out.
@@ -323,7 +323,7 @@ test('upgrades: at a crafting table, mined iron and diamonds make better gear; a
   const { ARMOR, breakSeconds, mineSpeed } = await import('../../shared/balance.js')
   const h = makeHost()
   const { host } = h
-  host.join('a', 'Ann')
+  host.join('a', 'Ann', { level: 10 })
   host.message('a', 'ffa', {})
   host.message('a', 'kit', { mode: 'sword' })
   h.tick(200)
@@ -368,21 +368,74 @@ test('upgrades: at a crafting table, mined iron and diamonds make better gear; a
   assert.equal(mineSpeed('iron_pickaxe', 0.5), 1)
 })
 
-test('bots wear random Bloxity skins (whole outfits), so they look different', async () => {
+test('bots wear random Bloxity skins (whole outfits, only ones that look like people), so they look different', async () => {
   const { BOT_SKINS } = await import('../../shared/balance.js')
   const h = makeHost()
   const { host } = h
-  host.join('a', 'Ann')
+  host.join('a', 'Ann', { level: 10 })
   host.message('a', 'ffa', {})
   host.message('a', 'kit', { mode: 'sword' })
   h.tick(1500)
   const bots = [...host.ents.values()].filter((e) => e.bot)
   assert.ok(bots.length >= 5)
   const skins = bots.map((b) => JSON.parse(b.look).equipped.skinId)
-  for (const id of skins) assert.ok(Number(id) >= 0 && Number(id) < BOT_SKINS)
+  for (const id of skins) assert.ok(BOT_SKINS.includes(Number(id)), `a people skin (${id})`)
+  // Never a plain colour (42-51), a pattern (63-79) or an animal (80-85).
+  for (const id of [42, 51, 67, 86, 80]) assert.ok(!BOT_SKINS.includes(id))
   assert.ok(new Set(skins).size >= 3, `varied outfits (${skins.join(', ')})`)
   // Everyone sees them in the roster.
   h.tick(400)
   const roster = h.sent.filter((m) => m.type === 'roster').at(-1).payload.list
   assert.ok(roster.filter((e) => e.bot).every((e) => e.look.includes('skinId')))
+})
+
+test('Spirelands: what you dig and build stays while you live, and mends once you die or leave', async () => {
+  const { FFA } = await import('../../shared/balance.js')
+  const { B } = await import('../../shared/voxel.js')
+  const h = makeHost()
+  const { host } = h
+  host.join('p', 'Pat', { level: 10 })
+  host.message('p', 'ffa', {})
+  host.message('p', 'kit', { mode: 'uhc' })
+  h.tick(200)
+  const me = host.entOf('p')
+  const arena = host.arenas.get('ffa')
+  const w = arena.world
+  // Dig the ground beside you, and build a block on top of it next door.
+  const gx = Math.floor(me.x) + 2
+  const gz = Math.floor(me.z)
+  const gy = w.surface(gx, gz)
+  const ground = w.get(gx, gy, gz)
+  host.breakBlock(arena, me, gx, gy, gz)
+  assert.equal(w.get(gx, gy, gz), B.AIR)
+  const px = gx
+  const pz = gz + 1
+  const py = w.surface(px, pz) + 1
+  me.inv[0] = { id: 'planks', n: 4 }
+  assert.ok(host.placeBlock(arena, me, px, py, pz, 0), 'placed')
+  // Long past the old 90 s timer, alive (the bots can't hurt you here): nothing grows back.
+  me.hurtUntil = Number.MAX_SAFE_INTEGER
+  h.tick(FFA.restoreMs + 15_000)
+  assert.equal(me.alive, true)
+  assert.equal(w.get(gx, gy, gz), B.AIR, 'still dug while you live')
+  assert.equal(w.get(px, py, pz), B.PLANKS, 'your block still stands')
+  // Die: it all mends a moment later.
+  me.hurtUntil = 0
+  host.kill(arena, me, null, 'void')
+  h.tick(FFA.mendMs + 300)
+  assert.equal(w.get(gx, gy, gz), ground, 'the ground came back after you died')
+  assert.equal(w.get(px, py, pz), B.AIR, 'your block crumbled')
+  // Back in with a kit, dig again, then leave for the lobby: mended too.
+  host.message('p', 'kit', { mode: 'uhc' })
+  h.tick(200)
+  const me2 = host.entOf('p')
+  const hx = Math.floor(me2.x) - 2
+  const hz = Math.floor(me2.z)
+  const hy = w.surface(hx, hz)
+  const ground2 = w.get(hx, hy, hz)
+  host.breakBlock(arena, me2, hx, hy, hz)
+  assert.equal(w.get(hx, hy, hz), B.AIR)
+  host.message('p', 'lobby', {})
+  h.tick(FFA.mendMs + 300)
+  assert.equal(w.get(hx, hy, hz), ground2, 'mended when you left')
 })

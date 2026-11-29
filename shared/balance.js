@@ -38,7 +38,14 @@ export const FFA = {
   maxPlayers: 30,
   /** A dead bot comes back after this. */
   botRespawnMs: 6_000,
-  /** Broken ground grows back and placed blocks crumble after this. */
+  /**
+   * What a player digs and builds stays as long as they're alive in Spirelands, and mends
+   * this long after they die or leave. Changes nobody owns (fire, a looted chest's spot)
+   * grow back after `restoreMs`.
+   */
+  mendMs: 2_000,
+  /** Blocks mended per tick at most (a big dig mends over a few ticks, never in one burst). */
+  mendPerTick: 40,
   restoreMs: 90_000,
   /** A kill heals the killer this much. */
   killHeal: 6,
@@ -242,9 +249,12 @@ export const LOOT = {
 
 /**
  * Bots wear a random Bloxity skin: a whole outfit (clothes and skin tone) from the avatar
- * CDN's skins/0.png ... skins/108.png.
+ * CDN's skins/N.png. Only the ones that look like people: of the 109, some are a single
+ * colour (1x1 images: a black or green silhouette), patterns (zebra, lava, dragon scales,
+ * dollar bills) or animals - fine for a player who picks one, odd on a crowd of bots.
  */
-export const BOT_SKINS = 109
+const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i)
+export const BOT_SKINS = [...range(0, 17), ...range(19, 36), 41, ...range(55, 62), 93, ...range(98, 108)]
 
 /** Armour tiers, worst to best (crafting only ever upgrades). */
 export const ARMOR_RANK = { none: 0, iron: 1, diamond: 2, cindersteel: 3 }
@@ -452,8 +462,32 @@ export const MODES = {
 }
 export const MODE_IDS = Object.keys(MODES)
 
-/** A fresh inventory from a kit: hotbar, bag and offhand (each stack its own object). */
-export function kitHotbar(modeId) {
+/**
+ * The level each kit unlocks at: three to start with, then a new one every level or two
+ * (a duel win is about a level early on), so there's always a next kit to play for.
+ * Bots play any kit.
+ */
+export const KIT_LEVELS = { strafex: 1, sword: 1, uhc: 1, axe: 2, pot: 3, smp: 4, mace: 5, crystal: 6, spear: 8 }
+export const kitLevel = (mode) => KIT_LEVELS[mode] || 1
+export const kitUnlocked = (mode, level) => (level || 1) >= kitLevel(mode)
+/** The next kit to unlock above `level` ({ mode, level }), or null once all are open. */
+export function nextKitUnlock(level) {
+  let next = null
+  for (const mode of MODE_IDS) {
+    const at = kitLevel(mode)
+    if (at > (level || 1) && (!next || at < next.level)) next = { mode, level: at }
+  }
+  return next
+}
+
+/**
+ * A fresh inventory from a kit: hotbar, bag and offhand (each stack its own object).
+ * In a duel every kit has a shield in the offhand (hold right click to block hits and
+ * arrows from the front): a shield on the hotbar moves there, and whatever the offhand
+ * held (a revive charm) takes a hotbar slot, where it still works - a full hotbar gives up
+ * a building block to the bag for it.
+ */
+export function kitHotbar(modeId, { duel = false } = {}) {
   const kit = MODES[modeId] || MODES.sword
   const inv = new Array(INV_SIZE).fill(null)
   kit.hotbar.forEach((slot, i) => {
@@ -463,6 +497,23 @@ export function kitHotbar(modeId) {
     if (slot && i < BAG) inv[HOTBAR + i] = { id: slot[0], n: slot[1] }
   })
   if (kit.offhand) inv[OFFHAND] = { id: kit.offhand[0], n: kit.offhand[1] }
+  if (duel && inv[OFFHAND]?.id !== 'shield') {
+    const moved = inv[OFFHAND]
+    const spare = inv.findIndex((s, i) => i < HOTBAR && s?.id === 'shield')
+    if (spare >= 0) inv[spare] = null
+    inv[OFFHAND] = { id: 'shield', n: 1 }
+    if (moved) {
+      let slot = inv.findIndex((s, i) => i < HOTBAR && !s)
+      if (slot < 0) {
+        // A full hotbar: the last building block goes to the bag to make room.
+        const blocks = inv.map((s, i) => (i < HOTBAR && ITEMS[s?.id]?.kind === 'block' ? i : -1)).filter((i) => i >= 0)
+        slot = blocks.length ? blocks[blocks.length - 1] : HOTBAR - 1
+        const free = inv.findIndex((s, i) => i >= HOTBAR && i < HOTBAR + BAG && !s)
+        if (free >= 0) inv[free] = inv[slot]
+      }
+      inv[slot] = moved
+    }
+  }
   return inv
 }
 

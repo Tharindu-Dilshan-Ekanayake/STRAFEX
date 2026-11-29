@@ -32,8 +32,8 @@ function makeHost(seed = 1, opts = {}) {
 /** Two players queued for `mode`, voted, and fighting (round one). */
 function duelOf(mode = 'sword', seed = 1) {
   const h = makeHost(seed)
-  h.host.join('a', 'Ann')
-  h.host.join('b', 'Bo')
+  h.host.join('a', 'Ann', { level: 10 })
+  h.host.join('b', 'Bo', { level: 10 })
   h.host.message('a', 'queue', { mode })
   h.host.message('b', 'queue', { mode })
   h.tick(100)
@@ -89,8 +89,8 @@ test('two players in the same queue: map vote, rounds, a winner, rewards, back t
 
 test('a real opponent first; nobody within 10 seconds and a bot steps in (not while playing Spirelands)', () => {
   const h = makeHost(4)
-  h.host.join('a', 'Ann')
-  h.host.join('b', 'Bo')
+  h.host.join('a', 'Ann', { level: 10 })
+  h.host.join('b', 'Bo', { level: 10 })
   h.host.message('a', 'queue', { mode: 'axe' })
   h.tick(DUEL.botFillMs - 1000)
   assert.equal(h.host.arenas.size, 0, 'still looking for a real player')
@@ -101,8 +101,8 @@ test('a real opponent first; nobody within 10 seconds and a bot steps in (not wh
   assert.ok(duel.fighters.every((eid) => !h.host.ents.get(eid).bot), 'two real players')
   // Alone for ten seconds in the lobby: a bot.
   const h2 = makeHost(5)
-  h2.host.join('c', 'Cy')
-  h2.host.join('d', 'Di')
+  h2.host.join('c', 'Cy', { level: 10 })
+  h2.host.join('d', 'Di', { level: 10 })
   h2.host.message('c', 'queue', { mode: 'sword' })
   h2.tick(DUEL.botFillMs + 200)
   const botDuel = [...h2.host.arenas.values()].find((x) => x.kind === 'duel')
@@ -119,7 +119,7 @@ test('a real opponent first; nobody within 10 seconds and a bot steps in (not wh
 
 test('test hosts with duelBots: alone in the queue, a bot steps in; play again goes straight back in the queue', () => {
   const h = makeHost(4, { duelBots: true })
-  h.host.join('a', 'Ann')
+  h.host.join('a', 'Ann', { level: 10 })
   h.host.message('a', 'queue', { mode: 'axe' })
   h.tick(DUEL.soloBotMs + 100)
   const arena = [...h.host.arenas.values()][0]
@@ -198,6 +198,46 @@ test('a shield blocks hits from the front; an axe knocks it down', () => {
   assert.ok(b.shieldOffUntil > h.clock.t)
   host.setBlocking(b, true)
   assert.equal(b.blocking, false, "can't raise it while it's down")
+})
+
+test('in a duel every kit has a shield in the offhand, and a raised shield stops arrows from the front', async () => {
+  const { kitHotbar, MODE_IDS } = await import('../../shared/balance.js')
+  // Every kit, in a duel: one shield, in the left hand; a charm the offhand held is still in the hotbar.
+  for (const mode of MODE_IDS) {
+    const inv = kitHotbar(mode, { duel: true })
+    assert.equal(inv[OFFHAND]?.id, 'shield', `${mode}: shield in the offhand`)
+    assert.equal(inv.filter((s) => s?.id === 'shield').length, 1, `${mode}: just the one shield`)
+    const plain = kitHotbar(mode)
+    if (plain[OFFHAND]?.id === 'charm') assert.ok(inv.slice(0, HOTBAR).some((s) => s?.id === 'charm'), `${mode}: the charm moved to the hotbar`)
+  }
+  // Spirelands kits are as they were.
+  assert.equal(kitHotbar('sword')[OFFHAND], null)
+
+  const h = duelOf('sword')
+  const { host, a, b } = h
+  assert.equal(b.inv[OFFHAND]?.id, 'shield', 'the Sword kit has a shield in a duel too')
+  const c = h.arena.center
+  const shoot = () => {
+    a.inv[1] = { id: 'bow', n: 1 }
+    a.sel = 1
+    host.useItem(a, 1, [0, 0.03, 1], 1)
+    h.tick(800)
+  }
+  // Facing the archer, shield up (sword still in the right hand): the arrow is blocked.
+  Object.assign(a, { x: c.x, y: ARENA_FLOOR + 1, z: c.z - 3, yaw: Math.PI, hurtUntil: 0 })
+  Object.assign(b, { x: c.x, y: ARENA_FLOOR + 1, z: c.z + 3, yaw: 0, hurtUntil: 0 })
+  b.sel = 0
+  host.message('b', 'block', { on: true })
+  h.clock.t += COMBAT.shieldWindupMs + 10
+  const hp = b.hp
+  shoot()
+  assert.equal(b.hp, hp, 'no damage through the shield')
+  assert.ok(h.sent.some((m) => m.type === 'blocked' && m.payload.eid === b.eid), 'blocked')
+  // Turned away, the same arrow hurts.
+  Object.assign(b, { x: c.x, z: c.z + 3, yaw: Math.PI, hurtUntil: 0 })
+  h.clock.t += 500
+  shoot()
+  assert.ok(b.hp < hp, 'from behind the shield does nothing')
 })
 
 test('two hands: a shield in the offhand blocks with the sword still held; swap and swap hands', () => {
@@ -338,7 +378,7 @@ test('blast crystals explode when hit; in a duel only placed blocks break', () =
 test('Spirelands: pick a kit, kills heal and pay, death sends you to the kit picker, bots fill in, the world mends', () => {
   const h = makeHost(7)
   const { host } = h
-  host.join('p', 'Pat')
+  host.join('p', 'Pat', { level: 10 })
   host.message('p', 'ffa', {})
   const me = host.entOf('p')
   assert.equal(me.zone, 'spec')
@@ -529,10 +569,10 @@ test('buckets: pour water (it douses flames), scoop it back up', () => {
 test('two people searching different modes are paired at once, in the mode of whoever waited longer', () => {
   const h = makeHost(6)
   const { host } = h
-  host.join('a', 'Ann')
-  host.join('b', 'Bo')
-  host.join('c', 'Cy')
-  host.join('d', 'Di')
+  host.join('a', 'Ann', { level: 10 })
+  host.join('b', 'Bo', { level: 10 })
+  host.join('c', 'Cy', { level: 10 })
+  host.join('d', 'Di', { level: 10 })
   host.message('a', 'queue', { mode: 'strafex' })
   h.tick(400)
   host.message('b', 'queue', { mode: 'pot' })
@@ -641,7 +681,7 @@ test('torches and campfires: crafted from wood; a campfire warms (heals) those b
 test('search for a duel while playing Spirelands: the moment an opponent turns up, you are pulled into the duel', () => {
   const h = makeHost(9)
   const { host } = h
-  host.join('a', 'Ann')
+  host.join('a', 'Ann', { level: 10 })
   host.message('a', 'queue', { mode: 'sword' })
   host.message('a', 'ffa', {})
   host.message('a', 'kit', { mode: 'uhc' })
@@ -659,7 +699,7 @@ test('search for a duel while playing Spirelands: the moment an opponent turns u
   host.message('a', 'kit', { mode: 'uhc' })
   h.tick(300)
   // Someone else searches (any mode): a duel, and Ann is brought out of Spirelands to it.
-  host.join('b', 'Bo')
+  host.join('b', 'Bo', { level: 10 })
   host.message('b', 'queue', { mode: 'axe' })
   h.tick(300)
   const duel = [...host.arenas.values()].find((x) => x.kind === 'duel')

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 
-import { CASES, DUEL, LOBBY_SWORD, MODES } from '@shared/balance'
-import { dailyStatus } from '@shared/logic'
+import { CASES, DUEL, LOBBY_SWORD, MODES, nextKitUnlock } from '@shared/balance'
+import { dailyStatus, levelProgress } from '@shared/logic'
 
 import { itemIcon } from '../../game/art/items'
 import { exitPointerLock } from '../../game/input'
@@ -14,7 +14,7 @@ import { Button, Fancy } from '../kit'
 import { t } from '../i18n'
 import PixelIcon from '../PixelIcon'
 
-/** The lobby HUD: play buttons and the queue, server fill, the menu, wallet and station prompts, the welcome gift. */
+/** The lobby HUD: the play dock (your level, the two big play buttons) and the queue, server fill, the menu, station prompts, the welcome gift and the daily reward. */
 
 /** How many people are on this server (online only: offline there's nothing to say). */
 export function PlayerCount() {
@@ -46,36 +46,75 @@ function CrossedSwords({ size }) {
   )
 }
 
-/** The title and the two ways to play: blocky buttons, pixel icons, Minecraft-style lettering. */
-export function PlayButtons() {
+/**
+ * Your level on one strip: the level, the XP bar to the next, your cash, and the next kit
+ * that level unlocks - what you're playing for, always in sight.
+ */
+function LevelStrip() {
+  const profile = useGame((s) => s.profile)
+  const shownCash = useCountUp(profile.cash)
+  const { level, xp, need } = levelProgress(profile)
+  const next = nextKitUnlock(level)
+  return (
+    <div className="level-strip mc-hud flex flex-col items-stretch">
+      <div className="flex items-center" style={{ gap: u(10) }}>
+        <span className="level-badge mc-text">{t('LV {n}', { n: level })}</span>
+        <span className="lvl-xp relative flex-1">
+          <span className="lvl-xp-fill xp-fill" style={{ width: `${Math.min(100, (xp / need) * 100)}%` }} />
+          <span className="lvl-xp-text mc-text">{t('{xp}/{need} XP', { xp, need })}</span>
+        </span>
+        <span key={profile.cash} className="mc-text bump" style={{ fontSize: u(22), color: '#55ff55' }}>
+          {formatCash(shownCash)}
+        </span>
+      </div>
+      <span className="next-unlock txt-o">
+        {next ? (
+          <>
+            <PixelIcon name="lock" size={u(14)} className="" /> {t('Next kit:')} <span style={{ color: MODES[next.mode].color }}>{t(MODES[next.mode].name)}</span> {t('at level {n}', { n: next.level })}
+          </>
+        ) : (
+          t('Every kit unlocked!')
+        )}
+      </span>
+    </div>
+  )
+}
+
+/**
+ * The lobby's heart: your level strip and the two ways to play, big and side by side -
+ * Spirelands (straight in) and Duels (pick a kit, then a 1v1).
+ */
+export function PlayDock() {
   const open = useGame((s) => s.openPanel)
   const phase = useGame((s) => s.phase)
-  if (phase.queue) return null
   return (
-    <div className="play-buttons pointer-events-auto flex flex-col items-center" style={{ gap: u(8) }}>
-      <div className="flex" style={{ gap: u(12) }}>
-        <Button
-          color="#e0a21b"
-          className="play-btn bob"
-          onClick={() => {
-            exitPointerLock()
-            open('modes')
-          }}
-        >
-          <CrossedSwords size={u(40)} />
-          <span className="flex flex-col items-start">
-            <span className="play-title">{t('PLAY DUELS')}</span>
-            <span className="play-sub">{t('1V1 · REAL PLAYERS')}</span>
-          </span>
-        </Button>
-        <Button color="#3a6fd8" className="play-btn bob" onClick={() => actions.ffa()}>
-          <PixelIcon name="spire" size={u(40)} />
-          <span className="flex flex-col items-start">
-            <span className="play-title">{t('SPIRELANDS FFA')}</span>
-            <span className="play-sub">{phase.ffa ? t('{n} FIGHTING', { n: phase.ffa }) : t('FREE FOR ALL')}</span>
-          </span>
-        </Button>
-      </div>
+    <div className="play-dock pointer-events-auto absolute flex flex-col items-center">
+      <LevelStrip />
+      {!phase.queue && (
+        <div className="play-dock-row flex">
+          <Button color="#3fae3a" className="big-play bob" onClick={() => actions.ffa()}>
+            <PixelIcon name="spire" size="var(--big-icon)" />
+            <span className="flex flex-col items-start">
+              <span className="big-title">{t('FFA')}</span>
+              <span className="big-sub">{phase.ffa ? t('PLAY NOW · {n} FIGHTING', { n: phase.ffa }) : t('PLAY NOW')}</span>
+            </span>
+          </Button>
+          <Button
+            color="#e0a21b"
+            className="big-play bob"
+            onClick={() => {
+              exitPointerLock()
+              open('modes')
+            }}
+          >
+            <CrossedSwords size="var(--big-icon)" />
+            <span className="flex flex-col items-start">
+              <span className="big-title">{t('DUELS')}</span>
+              <span className="big-sub">{t('1V1 · PICK A KIT')}</span>
+            </span>
+          </Button>
+        </div>
+      )}
     </div>
   )
 }
@@ -122,9 +161,9 @@ export function QueueBar() {
   )
 }
 
-function MenuButton({ label, short, icon, badge, onClick }) {
+function MenuButton({ label, short, icon, badge, accent = false, onClick }) {
   return (
-    <button type="button" className="mc-stone menu-btn relative flex flex-col items-center justify-center" onClick={onClick}>
+    <button type="button" className={`mc-stone menu-btn relative flex flex-col items-center justify-center ${accent ? 'menu-btn-accent' : ''}`} onClick={onClick}>
       <PixelIcon name={icon} size={u(36)} className="" />
       <span className="menu-label">{label}</span>
       <span className="menu-label-short">{short || label}</span>
@@ -148,28 +187,13 @@ export function LobbyMenu() {
   }
   return (
     <div className="lobby-menu pointer-events-auto absolute" style={{ left: u(14), gap: u(12) }}>
+      <MenuButton label={t('INVITE')} icon="invite" accent onClick={() => go('invite')} />
       <MenuButton label={t('SHOP')} icon="shop" onClick={() => go('shop')} />
       <MenuButton label={t('CASES')} icon="chest" onClick={() => go('cases', { caseId: 'cape' })} />
       <MenuButton label={t('BACKPACK')} short={t('BAG')} icon="backpack" onClick={() => go('backpack')} />
       <MenuButton label={t('DAILY')} icon="gift" badge={dailyReady} onClick={() => go('daily')} />
       <MenuButton label={t('QUESTS')} icon="scroll" onClick={() => go('quests')} />
       <MenuButton label={t('TOP')} icon="trophy" onClick={() => go('leaderboards')} />
-    </div>
-  )
-}
-
-export function Wallet() {
-  const wins = useGame((s) => s.profile.wins)
-  const cash = useGame((s) => s.profile.cash)
-  const shown = useCountUp(cash)
-  return (
-    <div className="wallet slide-in-up absolute flex flex-col" style={{ left: u(14), bottom: u(14), gap: u(6) }}>
-      <div className="mc-text" style={{ fontSize: u(26), color: '#ffff55' }}>
-        👑 {wins}
-      </div>
-      <div key={cash} className="mc-text bump" style={{ fontSize: u(28), color: '#55ff55', transformOrigin: 'left center' }}>
-        {formatCash(shown)}
-      </div>
     </div>
   )
 }
@@ -207,7 +231,7 @@ export function StationPrompt() {
     }
   } else return null
   return (
-    <div className="station-prompt absolute left-1/2 -translate-x-1/2" style={{ bottom: u(120) }}>
+    <div className="station-prompt absolute left-1/2 -translate-x-1/2" style={{ bottom: u(220) }}>
       <Button className="pointer-events-auto bob" color={color} style={{ padding: `${u(10)} ${u(26)}`, fontSize: u(24), fontWeight: 700 }} onClick={onClick}>
         {label}
       </Button>
@@ -230,6 +254,32 @@ export function WelcomeGift() {
     }, 2500)
     return () => clearTimeout(id)
   }, [loaded, given, calm])
+  return null
+}
+
+/**
+ * A new day: the daily reward pops up by itself, once a session, when you're free in the
+ * lobby (after the welcome gift on a first visit). Come back tomorrow for a bigger one.
+ */
+export function DailyNudge() {
+  const loaded = useGame((s) => s.profileLoaded)
+  const profile = useGame((s) => s.profile)
+  const phase = useGame((s) => s.phase)
+  const panel = useGame((s) => s.panel)
+  const caseOpen = useGame((s) => s.caseOpen)
+  const open = useGame((s) => s.openPanel)
+  const shown = useRef(false)
+  const calm = loaded && profile.welcomeGift && phase.kind === 'lobby' && !phase.queue && !panel && !caseOpen
+  useEffect(() => {
+    if (!calm || shown.current) return undefined
+    const id = setTimeout(() => {
+      if (!dailyStatus(profile, Date.now()).ready) return
+      shown.current = true
+      exitPointerLock()
+      open('daily')
+    }, 1800)
+    return () => clearTimeout(id)
+  }, [calm, profile, open])
   return null
 }
 

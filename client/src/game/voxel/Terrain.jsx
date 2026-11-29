@@ -106,9 +106,13 @@ varying float vBlock;`,
       '#include <tonemapping_fragment>',
       `{
   vec3 c = gl_FragColor.rgb;
-  float l = dot(c, vec3(0.299, 0.587, 0.114));
-  vec3 graded = clamp((mix(vec3(l), c, 1.06) - 0.5) * 1.07 + 0.5, 0.0, 1.0);
-  gl_FragColor.rgb = mix(c, graded, uGrade);
+  // A touch of contrast, worked out on the colours as they look (about gamma 2): done on
+  // the linear values it crushed every dark channel to black (the blue in green grass,
+  // so the grass came out neon).
+  vec3 pc = sqrt(c);
+  float l = dot(pc, vec3(0.299, 0.587, 0.114));
+  vec3 gp = clamp((mix(vec3(l), pc, 1.03) - 0.5) * 1.05 + 0.5, 0.0, 1.0);
+  gl_FragColor.rgb = mix(c, gp * gp, uGrade);
   // Time of day: the sky's light (dimmer and bluer at night), plus the warm light of
   // torches, campfires and lanterns (baked into the mesh) once it's dark.
   vec3 lit = uTint * uDay + vec3(1.0, 0.76, 0.48) * (vBlock * vBlock * 1.3) * uNight;
@@ -232,6 +236,8 @@ export default function Terrain() {
 
   useEffect(() => {
     materials()
+    // For `?debug` checks (the time of day the shader is drawing).
+    runtime.terrainUniforms = terrainUniforms
     const chunks = new Map()
     let queue = []
     let version = -1

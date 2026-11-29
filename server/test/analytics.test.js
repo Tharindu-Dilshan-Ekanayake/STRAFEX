@@ -17,7 +17,7 @@ test('duels and Spirelands report how they went, anonymously, and the summary re
       host.tick(0.05)
     }
   }
-  host.join('p', 'Pat')
+  host.join('p', 'Pat', { level: 10 })
   host.message('p', 'queue', { mode: 'sword' })
   step(DUEL.soloBotMs + DUEL.voteMs + DUEL.countdownMs + 400)
   const me = host.entOf('p')
@@ -35,7 +35,7 @@ test('duels and Spirelands report how they went, anonymously, and the summary re
   step(500)
   host.kill(host.arenas.get('ffa'), me, null, 'void')
   host.leave('p')
-  host.join('q', 'Quinn')
+  host.join('q', 'Quinn', { level: 10 })
   host.leave('q')
 
   const types = events.map((e) => e.type)

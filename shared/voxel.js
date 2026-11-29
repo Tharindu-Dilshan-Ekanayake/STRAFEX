@@ -69,6 +69,8 @@ export const B = {
   IRON_ORE: 62,
   DIAMOND_ORE: 63,
   CRAFTING_TABLE: 64,
+  SPRUCE_LOG: 65,
+  SPRUCE_LEAVES: 66,
 }
 
 /**
@@ -95,7 +97,7 @@ BLOCKS[B.DIRT] = def('Dirt', 'dirt', 0.5, 'dirt')
 BLOCKS[B.STONE] = def('Stone', 'stone', 1.4, 'stone_bricks')
 BLOCKS[B.PLANKS] = def('Planks', 'planks', 0.75, 'planks')
 BLOCKS[B.LOG] = def('Log', ['log_top', 'log_side', 'log_top'], 0.9, 'planks')
-BLOCKS[B.LEAVES] = def('Leaves', 'leaves', 0.2, null, { render: 'cutout' })
+BLOCKS[B.LEAVES] = def('Leaves', 'leaves', 0.2, null, { render: 'cutout', leaves: true })
 BLOCKS[B.SAND] = def('Sand', 'sand', 0.5, 'sandstone')
 BLOCKS[B.SANDSTONE] = def('Sandstone', ['sandstone_top', 'sandstone', 'sandstone_top'], 0.9, 'sandstone')
 BLOCKS[B.SNOW_GRASS] = def('Snowy Grass', ['snow', 'snow_side', 'dirt'], 0.55, 'snow')
@@ -164,6 +166,9 @@ BLOCKS[B.CAMPFIRE] = def('Campfire', 'campfire', 0.4, 'campfire', { solid: false
 BLOCKS[B.IRON_ORE] = def('Iron Ore', 'iron_ore', 2.2, 'iron')
 BLOCKS[B.DIAMOND_ORE] = def('Diamond Ore', 'diamond_ore', 3.2, 'diamond')
 BLOCKS[B.CRAFTING_TABLE] = def('Crafting Table', ['table_top', 'table_side', 'planks'], 1, 'crafting_table')
+// The snowy north of Spirelands: tall pines, dark bark and needles.
+BLOCKS[B.SPRUCE_LOG] = def('Pine Log', ['log_top', 'spruce_log', 'log_top'], 0.9, 'planks')
+BLOCKS[B.SPRUCE_LEAVES] = def('Pine Needles', 'spruce_leaves', 0.2, null, { render: 'cutout', leaves: true })
 // How far the other glowing blocks light the dark (in blocks; night only).
 BLOCKS[B.LANTERN].light = 8
 BLOCKS[B.LAMP].light = 8

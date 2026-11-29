@@ -14,12 +14,14 @@ export const DAY_CYCLE_MS = 12 * 60_000
 
 /**
  * The day's keyframes: when (0-1, 0 = sunrise), how bright, the light's tint, the sky's
- * three colours (zenith, above the horizon, horizon/fog) and the phase's name.
+ * three colours (zenith, above the horizon, horizon/fog) and the phase's name. Brightness
+ * multiplies linear colour, so it looks brighter than the number: 0.14 at night shows as
+ * about 40% (properly dark, torches stand out), 0.36 looked like 65%.
  */
-const SUNRISE = [0.78, [1, 0.86, 0.76], ['#4a6fc0', '#f0a070', '#ffd2a0']]
+const SUNRISE = [0.6, [1, 0.86, 0.76], ['#4a6fc0', '#f0a070', '#ffd2a0']]
 const DAY = [1, [1, 1, 1], FFA_SKY]
-const SUNSET = [0.7, [1, 0.8, 0.68], ['#3b3f86', '#e2704f', '#ffb27a']]
-const NIGHT = [0.36, [0.55, 0.64, 1], ['#060a1f', '#0f1a40', '#1f2f5a']]
+const SUNSET = [0.5, [1, 0.8, 0.68], ['#3b3f86', '#e2704f', '#ffb27a']]
+const NIGHT = [0.14, [0.55, 0.64, 1], ['#060a1f', '#0f1a40', '#1f2f5a']]
 const KEYS = [
   [0, ...SUNRISE],
   [0.08, ...DAY],
@@ -36,7 +38,7 @@ export const day = {
   active: false,
   /** 0-1 through the cycle, 0 = sunrise. */
   t: 0.3,
-  /** Brightness of everything lit by the sky (1 by day, about a third at night). */
+  /** Brightness of everything lit by the sky (1 by day, 0.14 at night: linear, so it looks about 40%). */
   light: 1,
   /** The sky light's colour (warm at dawn and dusk, moonlit blue at night). */
   tint: new Color(1, 1, 1),

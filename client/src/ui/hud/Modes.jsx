@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 
-import { ITEMS, MODE_IDS, MODES } from '@shared/balance'
+import { ITEMS, kitLevel, kitUnlocked, MODE_IDS, MODES } from '@shared/balance'
 import { DUEL_MAPS } from '@shared/maps'
 
 import { itemIcon } from '../../game/art/items'
@@ -11,6 +11,7 @@ import { u, useNow } from '../format'
 import { Fancy } from '../kit'
 import { mapPreview } from '../mapPreview'
 import { t } from '../i18n'
+import PixelIcon from '../PixelIcon'
 
 /**
  * Picking what to play: the mode menu (CHOOSE YOUR MODE: queue for a 1v1), the kit
@@ -21,19 +22,33 @@ import { t } from '../i18n'
  * only when a menu opens). */
 const kitArt = (id) => `${import.meta.env.BASE_URL}kits/${id}.webp`
 
+/** Kits in the order they unlock: the ones you can play come first. */
+const KIT_ORDER = [...MODE_IDS].sort((a, b) => kitLevel(a) - kitLevel(b))
+
 /** One mode's card: its picture and name, what it is, the kit at a glance, and who's searching. */
-function ModeCard({ id, i, picked, note, onPick, sword, duel = true, compact = false }) {
+function ModeCard({ id, i, picked, note, onPick, sword, level, duel = true, compact = false }) {
   const m = MODES[id]
   const icons = [...new Set(m.hotbar.filter(Boolean).map((s) => s[0]))].slice(0, 5)
+  const locked = !kitUnlocked(id, level)
   return (
     <button
       type="button"
-      className={`mc-tile mode-card flex flex-col text-left ${picked ? 'picked' : ''} ${compact ? 'compact' : ''}`}
+      className={`mc-tile mode-card flex flex-col text-left ${picked ? 'picked' : ''} ${compact ? 'compact' : ''} ${locked ? 'locked' : ''}`}
       style={{ '--i': i }}
-      onClick={() => onPick(id)}
+      disabled={locked}
+      title={locked ? t('Unlocks at level {n}', { n: kitLevel(id) }) : undefined}
+      onClick={() => !locked && onPick(id)}
     >
       <span className="mode-art" style={{ '--kc': m.color }}>
         <img src={kitArt(id)} alt="" loading="lazy" decoding="async" draggable={false} />
+        {locked && (
+          <span className="kit-lock flex flex-col items-center justify-center">
+            <PixelIcon name="lock" size={u(30)} className="" />
+            <span className="mc-text" style={{ fontSize: u(15), color: '#ffff55' }}>
+              {t('LEVEL {n}', { n: kitLevel(id) })}
+            </span>
+          </span>
+        )}
         <span className="mode-art-name flex items-center" style={{ gap: u(6) }}>
           <span className="chip" style={{ fontSize: u(11), padding: `0 ${u(5)}`, color: '#ffd23b' }}>
             {i + 1}
@@ -70,7 +85,9 @@ export function ModesPanel() {
   const close = useGame((s) => s.closePanel)
   const phase = useGame((s) => s.phase)
   const sword = useGame((s) => s.profile.sword)
+  const level = useGame((s) => s.profile.level)
   const pick = (id) => {
+    if (!kitUnlocked(id, level)) return
     actions.queue(id)
     close()
   }
@@ -78,7 +95,7 @@ export function ModesPanel() {
     exitPointerLock()
     const onKey = (e) => {
       const n = Number(e.key)
-      if (n >= 1 && n <= MODE_IDS.length) pick(MODE_IDS[n - 1])
+      if (n >= 1 && n <= KIT_ORDER.length) pick(KIT_ORDER[n - 1])
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -98,12 +115,13 @@ export function ModesPanel() {
           {t('1v1 duels · a real player first; nobody within 10 seconds and a bot steps in')}
         </span>
         <div className="mode-grid overflow-y-auto">
-          {MODE_IDS.map((id, i) => (
+          {KIT_ORDER.map((id, i) => (
             <ModeCard
               key={id}
               id={id}
               i={i}
               sword={sword}
+              level={level}
               picked={phase.queue === id}
               note={phase.searching?.[id] ? t('{n} SEARCHING', { n: phase.searching[id] }) : phase.playing?.[id] ? t('{n} PLAYING', { n: phase.playing[id] }) : t('NOBODY SEARCHING')}
               onPick={pick}
@@ -121,6 +139,7 @@ export function ModesPanel() {
 /** Spirelands: dead (or just arrived) - pick the kit you come back with. */
 export function KitPicker() {
   const sword = useGame((s) => s.profile.sword)
+  const level = useGame((s) => s.profile.level)
   const panel = useGame((s) => s.panel)
   useEffect(() => {
     exitPointerLock()
@@ -141,8 +160,8 @@ export function KitPicker() {
           {t('Spirelands · free for all · kills heal you · click a kit')}
         </span>
         <div className="mode-grid kit-grid overflow-y-auto">
-          {MODE_IDS.map((id, i) => (
-            <ModeCard key={id} id={id} i={i} sword={sword} picked={false} duel={false} compact onPick={(m) => actions.kit(m)} />
+          {KIT_ORDER.map((id, i) => (
+            <ModeCard key={id} id={id} i={i} sword={sword} level={level} picked={false} duel={false} compact onPick={(m) => actions.kit(m)} />
           ))}
         </div>
       </div>

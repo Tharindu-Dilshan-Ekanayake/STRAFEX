@@ -85,6 +85,33 @@ function wallRing(world, cx, cz, F, r0, r1, h, pick) {
   }
 }
 
+/**
+ * A tall pine: a straight dark trunk and a cone of needles in rings, wide at the bottom,
+ * narrowing to a point (rings alternate wider and narrower, like branches).
+ */
+function pineTree(world, x, y, z, rng) {
+  const height = 7 + Math.floor(rng() * 4)
+  for (let i = 0; i < height; i += 1) world.set(x, y + i, z, B.SPRUCE_LOG)
+  const tip = y + height
+  world.set(x, tip, z, B.SPRUCE_LEAVES)
+  world.set(x, tip + 1, z, B.SPRUCE_LEAVES)
+  // From the tip down: ring radius per layer.
+  const rings = [1, 1, 2, 1, 2, 3, 2, 3]
+  for (let j = 0; j < rings.length && tip - 1 - j > y + 1; j += 1) {
+    const r = rings[j]
+    const ly = tip - 1 - j
+    for (let dx = -r; dx <= r; dx += 1) {
+      for (let dz = -r; dz <= r; dz += 1) {
+        if (dx === 0 && dz === 0) continue
+        const corner = Math.abs(dx) === r && Math.abs(dz) === r
+        if (corner && (r > 1 || rng() < 0.5)) continue
+        if (r === 3 && (Math.abs(dx) === 3 || Math.abs(dz) === 3) && Math.abs(dx) + Math.abs(dz) > 4) continue
+        if (world.get(x + dx, ly, z + dz) === B.AIR) world.set(x + dx, ly, z + dz, B.SPRUCE_LEAVES)
+      }
+    }
+  }
+}
+
 function arenaTree(world, x, y, z, rng, crown = B.LEAVES, h = 4) {
   const height = h + Math.floor(rng() * 2)
   for (let i = 0; i < height; i += 1) world.set(x, y + i, z, B.LOG)
@@ -256,7 +283,7 @@ const AREA = (ISLAND_R / 70) ** 2
 const COAST = ISLAND_R / 70
 export const FFA_SEED = 20261126
 /** Spirelands' sky. */
-export const FFA_SKY = ['#3d8ff0', '#8fd0ff', '#d8f0ff']
+export const FFA_SKY = ['#2f6fe8', '#6c9ff0', '#b8d1f4']
 
 /** Smooth value noise in [0, 1] from a seed. */
 function valueNoise(seed, scale) {
@@ -311,6 +338,17 @@ export function generateSpirelands(seed = FFA_SEED) {
     const d = Math.hypot(x - CX, z - CZ)
     return ISLAND_R * (0.88 + 0.2 * coastNoise(Math.atan2(z - CZ, x - CX))) - d
   }
+  /**
+   * The snowy north: the side of the island the mountains stand on, a ragged edge where
+   * it meets the green. Snow on the ground there, and pine forest.
+   */
+  const SNOW_A = -0.7
+  const snowy = (x, z) => {
+    if (Math.hypot(x - CX, z - CZ) < KEEP_R + 14) return false
+    let da = Math.atan2(z - CZ, x - CX) - SNOW_A
+    da = Math.atan2(Math.sin(da), Math.cos(da))
+    return Math.abs(da) < 0.75 + (n1(x * 2.3, z * 2.3) - 0.5) * 0.5
+  }
   for (let x = 0; x < SX; x += 1) {
     for (let z = 0; z < SZ; z += 1) {
       const land = inland(x, z)
@@ -344,7 +382,7 @@ export function generateSpirelands(seed = FFA_SEED) {
         const fromTop = h - y
         let id = B.STONE
         if (sandy) id = fromTop < 3 ? B.SAND : fromTop < 5 ? B.SANDSTONE : B.STONE
-        else if (fromTop === 0) id = B.GRASS
+        else if (fromTop === 0) id = snowy(x, z) ? B.SNOW_GRASS : B.GRASS
         else if (fromTop < 3) id = B.DIRT
         // Ore in the stone: iron here and there, diamonds only deep down.
         else if (y < 9 && rng() < 0.012) id = B.DIAMOND_ORE
@@ -417,7 +455,7 @@ export function generateSpirelands(seed = FFA_SEED) {
         // Iron only well inside the mountain: an ore block on the outside breaks the big
         // merged faces into many small ones. The caves cut through it.
         for (let y = base; y < h; y += 1) world.set(x, y, z, y < h - 4 && rng() < 0.06 ? B.IRON_ORE : B.STONE)
-        world.set(x, h, z, h > SEA + 22 ? B.SNOW : add < 5 ? B.GRASS : B.STONE)
+        world.set(x, h, z, h > SEA + 22 ? B.SNOW : add < 5 ? (snowy(x, z) ? B.SNOW_GRASS : B.GRASS) : B.STONE)
         setTop(x, z, h)
       }
     }
@@ -751,6 +789,16 @@ export function generateSpirelands(seed = FFA_SEED) {
     built.push([rx + (along ? len / 2 : 0), rz + (along ? 0 : len / 2), len / 2 + 1])
   }
 
+  // --- Pine forest on the snow ------------------------------------------------------------
+  for (let k = 0; k < Math.round(260 * AREA); k += 1) {
+    const x = 12 + Math.floor(rng() * (SX - 24))
+    const z = 12 + Math.floor(rng() * (SZ - 24))
+    const g = top(x, z)
+    if (world.get(x, g, z) !== B.SNOW_GRASS || world.get(x, g + 1, z) !== B.AIR || !clear(x, z, 2)) continue
+    pineTree(world, x, g + 1, z, rng)
+    built.push([x, z, 2])
+  }
+
   // --- Trees, giant mushrooms, boulders, jump pads, flowers --------------------------------
   let pads = 0
   for (let k = 0; k < Math.round(170 * AREA); k += 1) {
@@ -781,7 +829,7 @@ export function generateSpirelands(seed = FFA_SEED) {
       // Flowers grow in patches.
       const patch = n2(x * 1.7 + 50, z * 1.7) > 0.72
       const r = rng()
-      if (r < 0.0045) world.set(x, g + 1, z, B.BERRY_BUSH)
+      if (r < 0.0056) world.set(x, g + 1, z, B.BERRY_BUSH)
       else if (r < 0.05) world.set(x, g + 1, z, B.TALL_GRASS)
       else if (patch && r < 0.3) world.set(x, g + 1, z, (x + z) % 2 ? B.FLOWER_RED : B.FLOWER_YELLOW)
       else if (r < 0.058) world.set(x, g + 1, z, rng() < 0.5 ? B.FLOWER_RED : B.FLOWER_YELLOW)
