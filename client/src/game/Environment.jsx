@@ -46,7 +46,7 @@ import { worldState } from './world'
 
 /** Sky colours per world: zenith, the band above the horizon, the horizon (also the fog). */
 const SKIES = {
-  lobby: ['#3d9bff', '#8fd3ff', '#cdeeff'],
+  lobby: ['#2f72ea', '#6fa3f2', '#bcd5f6'],
   spirelands: FFA_SKY,
   ...Object.fromEntries(Object.entries(DUEL_MAPS).map(([id, m]) => [id, m.sky])),
 }
@@ -105,16 +105,16 @@ function glowTexture() {
   return tex
 }
 
-/** A unit box shaded like a cloud: bright top, soft grey-blue underside. */
+/** A unit box shaded like a cloud: white top, soft grey underside. */
 function cloudGeometry() {
   const geo = new BoxGeometry(1, 1, 1)
   const shade = [
-    [0.93, 0.95, 1],
-    [0.93, 0.95, 1],
+    [0.94, 0.95, 0.97],
+    [0.94, 0.95, 0.97],
     [1, 1, 1],
-    [0.78, 0.83, 0.93],
-    [0.95, 0.96, 1],
-    [0.9, 0.92, 0.99],
+    [0.8, 0.83, 0.88],
+    [0.96, 0.97, 0.98],
+    [0.9, 0.91, 0.94],
   ]
   const colors = []
   for (let f = 0; f < 6; f += 1) for (let v = 0; v < 4; v += 1) colors.push(...shade[f])
@@ -122,7 +122,7 @@ function cloudGeometry() {
   return geo
 }
 
-const MAX_CLOUDS = 48
+const MAX_CLOUDS = 64
 let skyClock = 1
 let wasActive = false
 
@@ -138,7 +138,7 @@ export function Sky() {
     const sn = new Sprite(new SpriteMaterial({ map: glowTexture(), blending: AdditiveBlending, depthWrite: false, fog: false, transparent: true }))
     sn.renderOrder = -9
     sn.scale.set(150, 150, 1)
-    const c = new InstancedMesh(cloudGeometry(), new MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.86, depthWrite: false, fog: false }), MAX_CLOUDS)
+    const c = new InstancedMesh(cloudGeometry(), new MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.93, depthWrite: false, fog: false }), MAX_CLOUDS)
     c.frustumCulled = false
     c.renderOrder = -8
     // Stars for Spirelands' nights: one draw, faded in as it gets dark.
@@ -167,23 +167,31 @@ export function Sky() {
     scene.background = new Color(colors[2])
   }, [zone, map, dome, scene])
 
-  // Two layers: big flat clouds overhead, and low banks out past the islands.
+  // Big flat blocky clouds on one layer high overhead, each a main slab with one or two
+  // more beside it (a lumpy outline, not a box), and a few low banks far out at sea.
   useEffect(() => {
     const rng = mulberry32(7)
     const o = new Object3D()
-    for (let i = 0; i < MAX_CLOUDS; i += 1) {
+    const CENTER = 128
+    let i = 0
+    while (i < MAX_CLOUDS) {
       const a = rng() * Math.PI * 2
-      if (i % 3 === 2) {
-        const r = 120 + rng() * 90
-        o.position.set(64 + Math.cos(a) * r, 34 + rng() * 10, 64 + Math.sin(a) * r)
-        o.scale.set(16 + rng() * 26, 4 + rng() * 4, 12 + rng() * 18)
-      } else {
-        const r = 30 + rng() * 170
-        o.position.set(64 + Math.cos(a) * r, 76 + rng() * 14, 64 + Math.sin(a) * r)
-        o.scale.set(10 + rng() * 22, 2.4 + rng() * 1.2, 8 + rng() * 14)
+      const low = i % 9 === 8
+      const r = low ? 180 + rng() * 80 : 20 + rng() * 240
+      const cx = CENTER + Math.cos(a) * r
+      const cz = CENTER + Math.sin(a) * r
+      const y = low ? 40 + rng() * 8 : 98 + Math.floor(rng() * 3) * 0.5
+      const w = 14 + rng() * 22
+      const d = 10 + rng() * 16
+      const parts = low ? 1 : 1 + Math.floor(rng() * 3)
+      for (let k = 0; k < parts && i < MAX_CLOUDS; k += 1, i += 1) {
+        const ox = k === 0 ? 0 : (rng() - 0.5) * w
+        const oz = k === 0 ? 0 : (rng() < 0.5 ? -1 : 1) * d * (0.45 + rng() * 0.2)
+        o.position.set(cx + ox, y, cz + oz)
+        o.scale.set(k === 0 ? w : w * (0.4 + rng() * 0.4), low ? 5 : 3, k === 0 ? d : d * (0.5 + rng() * 0.3))
+        o.updateMatrix()
+        cloudMesh.setMatrixAt(i, o.matrix)
       }
-      o.updateMatrix()
-      cloudMesh.setMatrixAt(i, o.matrix)
     }
     cloudMesh.count = Math.min(MAX_CLOUDS, clouds)
     cloudMesh.instanceMatrix.needsUpdate = true
@@ -223,7 +231,8 @@ export function Sky() {
       const colors = SKIES[zone === 'lobby' ? 'lobby' : map] || SKIES.lobby
       paintSky(dome.geometry, colors)
       if (scene.fog) scene.fog.color.set(colors[2])
-      scene.background = new Color(colors[2])
+      // Reuse the background colour (no new objects inside the frame loop).
+      if (scene.background?.isColor) scene.background.set(colors[2])
     }
   })
 

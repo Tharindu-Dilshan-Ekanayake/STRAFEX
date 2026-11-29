@@ -208,8 +208,8 @@ export function setAmbience(kind, level) {
 
 /** What a block sounds like: 'soft' | 'stone' | 'wood' | 'cloth' | 'glass' | 'lucky'. */
 const MATERIAL = new Map()
-for (const id of [B.GRASS, B.DIRT, B.LEAVES, B.SAND, B.SNOW_GRASS, B.SNOW, B.PATH, B.FROSTING, B.CANDY_PINK, B.TALL_GRASS, B.FLOWER_RED, B.FLOWER_YELLOW, B.CACTUS, B.BERRY_BUSH]) MATERIAL.set(id, 'soft')
-for (const id of [B.PLANKS, B.LOG, B.TNT]) MATERIAL.set(id, 'wood')
+for (const id of [B.GRASS, B.DIRT, B.LEAVES, B.SPRUCE_LEAVES, B.SAND, B.SNOW_GRASS, B.SNOW, B.PATH, B.FROSTING, B.CANDY_PINK, B.TALL_GRASS, B.FLOWER_RED, B.FLOWER_YELLOW, B.CACTUS, B.BERRY_BUSH]) MATERIAL.set(id, 'soft')
+for (const id of [B.PLANKS, B.LOG, B.SPRUCE_LOG, B.TNT]) MATERIAL.set(id, 'wood')
 for (const id of [B.WOOL_WHITE, B.WOOL_RED, B.WOOL_BLUE, B.WOOL_YELLOW]) MATERIAL.set(id, 'cloth')
 for (const id of [B.GLASS, B.ICE, B.CAGE, B.CRYSTAL]) MATERIAL.set(id, 'glass')
 for (const id of [B.LUCKY, B.LUCKY_RARE]) MATERIAL.set(id, 'lucky')

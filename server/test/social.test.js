@@ -10,8 +10,8 @@ test('quick chat reaches everyone in your zone, one line at a time', () => {
   let t = 1_000_000
   const sent = []
   const host = new GameHost({ send: (cid, type, payload) => sent.push({ cid, type, payload }), now: () => t, random: mulberry32(5), log: () => {} })
-  host.join('a', 'Ann')
-  host.join('b', 'Bo')
+  host.join('a', 'Ann', { level: 10 })
+  host.join('b', 'Bo', { level: 10 })
   host.message('a', 'qc', { i: 0 })
   const lines = sent.filter((m) => m.type === 'qc')
   assert.deepEqual(lines.map((m) => m.cid).sort(), ['a', 'b'])
@@ -37,9 +37,9 @@ test('in a duel, the opponent sees what you do (mining, eating, building); the l
       host.tick(0.05)
     }
   }
-  host.join('a', 'Ann')
-  host.join('b', 'Bo')
-  host.join('c', 'Cy')
+  host.join('a', 'Ann', { level: 10 })
+  host.join('b', 'Bo', { level: 10 })
+  host.join('c', 'Cy', { level: 10 })
   host.message('a', 'queue', { mode: 'uhc' })
   host.message('b', 'queue', { mode: 'uhc' })
   step(DUEL.voteMs + DUEL.countdownMs + 300)

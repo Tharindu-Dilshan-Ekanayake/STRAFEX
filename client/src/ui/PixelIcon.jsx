@@ -61,6 +61,25 @@ const PIXEL_ICONS = {
     '.....kEEEEk.....',
     '......kkkk......',
   ],
+  /** A locked kit: an iron padlock. */
+  lock: [
+    '................',
+    '.....kkkkkk.....',
+    '....kGGGGGGk....',
+    '...kGDkkkkDGk...',
+    '...kGk....kGk...',
+    '...kGk....kGk...',
+    '..kkkkkkkkkkkk..',
+    '..kyyyyyyyyyYk..',
+    '..kyyyyyyyyyYk..',
+    '..kyyyykkyyyYk..',
+    '..kyyyykkyyyYk..',
+    '..kyyyyykyyyYk..',
+    '..kyyyyyyyyyYk..',
+    '..kYYYYYYYYYYk..',
+    '..kkkkkkkkkkkk..',
+    '................',
+  ],
   /** Cases: a chest with a gold lock. */
   chest: [
     '................',

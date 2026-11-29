@@ -8,7 +8,9 @@ import { createRoot } from 'react-dom/client'
 
 import App from './App.jsx'
 import { installAudioUnlock, sfx } from './audio/sfx'
+import { preloadAvatarBody, preloadOutfit } from './bloxity/avatarPreload'
 import BloxityProvider from './bloxity/BloxityProvider.jsx'
+import { useBloxityStore } from './bloxity/store'
 import FpsMeter from './bloxity/FpsMeter.jsx'
 import { GAME_SLUG } from './bloxity/identity'
 import { installDebugHooks } from './debug'
@@ -17,6 +19,13 @@ import './index.css'
 // Start-up milestones (pp:*) show up in DevTools' Performance panel and are read by
 // the automated load test.
 performance.mark('pp:main')
+// Your avatar's files start downloading now, not after the first frame: the loading
+// screen waits for your avatar, so this is time-to-playable won back.
+preloadAvatarBody()
+useBloxityStore.subscribe((s, prev) => {
+  if (s.equipped && s.equipped !== prev.equipped) preloadOutfit(s.equipped)
+  else if (s.status === 'ready' && prev.status !== 'ready' && !s.equipped) preloadOutfit(null)
+})
 installDebugHooks()
 installAudioUnlock()
 // Every button clicks, and ticks softly under the mouse.

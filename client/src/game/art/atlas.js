@@ -5,7 +5,7 @@ import { BLOCKS } from '@shared/voxel'
 
 /**
  * Every block texture, painted pixel by pixel at start-up into one small atlas: 16x16
- * tiles in 20x20 cells on a 160x160 canvas (100 KB of texture memory). Nothing is
+ * tiles in 20x20 cells on a 200x200 canvas (160 KB of texture memory). Nothing is
  * downloaded, and one texture means one material for all the terrain.
  *
  * Each tile is ringed by a 2-pixel copy of its own edge: with antialiasing the GPU may
@@ -69,30 +69,29 @@ const QUESTION = [
 
 const TILES = {
   dirt: (p) => {
-    p.noise('#7c5236', 0.2)
-    p.speck('#5e3b25', 0.14)
-    p.speck('#9a6c47', 0.07)
-    p.speck('#8a8070', 0.03)
+    // Earthy brown, darker clods and a few small grey pebbles.
+    p.noise('#866043', 0.16)
+    p.speck('#694a31', 0.18, 0.08)
+    p.speck('#9c7552', 0.08, 0.06)
+    p.speck('#8f8b84', 0.035, 0.06)
+    p.speck('#6e6a64', 0.02, 0.05)
   },
   grass_top: (p) => {
-    // Three greens in soft clumps, with darker blade tips: lively, not neon.
-    const g = [hex('#4f9a35'), hex('#5aab3c'), hex('#6bba47')]
+    // Three natural greens in soft clumps, with darker blade tips.
+    const g = [hex('#55873a'), hex('#619443'), hex('#6fa24d')]
     for (let y = 0; y < T; y += 1) {
       for (let x = 0; x < T; x += 1) {
         const k = (Math.sin(x * 1.3 + y * 0.7) + Math.sin(x * 0.6 - y * 1.7) + 2) / 4
         p.put(x, y, p.vary(g[Math.min(2, Math.floor(k * 3 + p.rng() * 0.6))], 0.12))
       }
     }
-    p.speck('#3f7f2a', 0.1, 0.08)
-    p.speck('#7fcf58', 0.05, 0.08)
+    p.speck('#466f2f', 0.12, 0.08)
+    p.speck('#7fb059', 0.05, 0.08)
   },
   grass_side: (p) => {
+    // Dirt with a ragged fringe of grass hanging over the top edge, a drip here and there.
     TILES.dirt(p)
-    const g = hex('#56a63a')
-    for (let x = 0; x < T; x += 1) {
-      const depth = 3 + Math.floor(p.rng() * 3)
-      for (let y = 0; y < depth; y += 1) p.put(x, y, p.vary(y === depth - 1 ? p.shade(g, 0.78) : g, 0.14))
-    }
+    fringe(p, hex('#619443'), 2, 4, 0.16)
   },
   stone: (p) => {
     p.noise('#878787', 0.12)
@@ -176,14 +175,14 @@ const TILES = {
     }
   },
   leaves: (p) => {
-    // Leaf clusters: dark under, bright tops, a few gaps of sky.
-    const dark = hex('#2f7524')
-    const mid = hex('#3f8f2e')
-    const lite = hex('#5aad3e')
+    // Leaf clusters: dark under, lighter tops, plenty of gaps to see through.
+    const dark = hex('#33622a')
+    const mid = hex('#417431')
+    const lite = hex('#5a8d3d')
     for (let y = 0; y < T; y += 1) {
       for (let x = 0; x < T; x += 1) {
         const r = p.rng()
-        if (r < 0.1) p.put(x, y, [0, 0, 0], 0)
+        if (r < 0.2) p.put(x, y, [0, 0, 0], 0)
         else {
           const cl = (x % 4) + (y % 4)
           p.put(x, y, p.vary(cl < 2 ? lite : cl < 5 ? mid : dark, 0.12))
@@ -209,12 +208,9 @@ const TILES = {
     p.speck('#dfe9f7', 0.1, 0.03)
   },
   snow_side: (p) => {
+    // Dirt under a ragged cap of snow.
     TILES.dirt(p)
-    const s = hex('#f2f7ff')
-    for (let x = 0; x < T; x += 1) {
-      const depth = 3 + Math.floor(p.rng() * 3)
-      for (let y = 0; y < depth; y += 1) p.put(x, y, p.vary(s, 0.05))
-    }
+    fringe(p, hex('#eef3fa'), 2, 4, 0.05)
   },
   ice: (p) => {
     p.noise('#9fd3f7', 0.06)
@@ -344,9 +340,9 @@ const TILES = {
   flower_red: (p) => flowerTile(p, '#e8332b'),
   flower_yellow: (p) => flowerTile(p, '#ffd93b'),
   water: (p) => {
-    p.noise('#2d7fd6', 0.05)
-    const l = hex('#6fb8f5')
-    const d = hex('#2368b8')
+    p.noise('#2f6fc4', 0.05)
+    const l = hex('#5f9fe6')
+    const d = hex('#245aa8')
     for (let y = 0; y < T; y += 1) {
       for (let x = 0; x < T; x += 1) {
         const w = Math.sin(x * 0.8 + Math.sin(y * 0.9) * 1.5)
@@ -616,13 +612,55 @@ const TILES = {
   },
   tall_grass: (p) => {
     p.clear()
-    const g = hex('#5cb83c')
+    const g = hex('#5e9a3f')
     for (let k = 0; k < 7; k += 1) {
       const x = 1 + k * 2
       const h = 6 + Math.floor(p.rng() * 9)
       for (let y = 0; y < h; y += 1) p.put(x + (y > h - 3 ? (k % 2 ? 1 : -1) : 0), 15 - y, p.vary(g, 0.25))
     }
   },
+  spruce_log: (p) => {
+    // Dark pine bark: deep vertical furrows, lighter ridges between them.
+    p.noise('#4a3420', 0.1)
+    const furrow = hex('#2e2014')
+    const ridge = hex('#5e4429')
+    for (let x = 0; x < T; x += 1) {
+      const kind = (x * 5 + 1) % 4
+      for (let y = 0; y < T; y += 1) {
+        if (kind === 0 && (y + x * 3) % 7 !== 0) p.put(x, y, p.vary(furrow, 0.1))
+        else if (kind === 2 && (y + x) % 5 < 3) p.put(x, y, p.vary(ridge, 0.08))
+      }
+    }
+  },
+  spruce_leaves: (p) => {
+    // Pine needles: dark blue-green in short slanted strokes, gaps to see the sky through.
+    const dark = hex('#1f3b26')
+    const mid = hex('#2a4c31')
+    const lite = hex('#3a613f')
+    for (let y = 0; y < T; y += 1) {
+      for (let x = 0; x < T; x += 1) {
+        if (p.rng() < 0.24) {
+          p.put(x, y, [0, 0, 0], 0)
+          continue
+        }
+        const k = (x + y * 2) % 5
+        p.put(x, y, p.vary(k === 0 ? lite : k < 3 ? mid : dark, 0.12))
+      }
+    }
+  },
+}
+
+/**
+ * A ragged cap along the top of a side tile (grass or snow over dirt): 2-4 pixels deep,
+ * a darker edge under it, and now and then a longer drip.
+ */
+function fringe(p, color, min, extra, amt) {
+  const edge = p.shade(color, 0.78)
+  for (let x = 0; x < T; x += 1) {
+    let depth = min + Math.floor(p.rng() * (extra - 1))
+    if (p.rng() < 0.18) depth += 2
+    for (let y = 0; y < depth; y += 1) p.put(x, y, p.vary(y === depth - 1 ? edge : color, amt))
+  }
 }
 
 /** Light on the top and left edge of a rectangle, shade on the bottom and right: depth. */

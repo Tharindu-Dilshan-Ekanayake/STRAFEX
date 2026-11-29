@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-import { CAPES, levelXp, QUICK_CHAT, SWORD_SKINS, TEAMS } from '@shared/balance'
+import { CAPES, kitLevel, levelXp, MODE_IDS, MODES, QUICK_CHAT, SWORD_SKINS, TEAMS } from '@shared/balance'
 
 import { exitPointerLock } from '../../game/input'
 import { actions } from '../../net/actions'
@@ -148,6 +148,9 @@ export function LevelUpBanner() {
   const top = levelUp.ups.at(-1)
   const cash = levelUp.ups.reduce((s, x) => s + x.cash, 0)
   const won = levelUp.ups.find((x) => x.case?.ok)?.case
+  // Kits these levels opened (from the level before the first up to the new one).
+  const from = levelUp.ups[0].level - 1
+  const kits = MODE_IDS.filter((m) => kitLevel(m) > from && kitLevel(m) <= top.level)
   return (
     <div
       key={levelUp.id}
@@ -163,6 +166,11 @@ export function LevelUpBanner() {
       <span className="txt-o" style={{ fontSize: u(20), color: '#7cff6b', fontWeight: 700 }}>
         +${cash}
       </span>
+      {kits.map((m) => (
+        <span key={m} className="mc-text pop-in" style={{ fontSize: u(22), color: '#ffff55' }}>
+          {t('NEW KIT UNLOCKED:')} <span style={{ color: MODES[m].color }}>{t(MODES[m].name)}</span>
+        </span>
+      ))}
       {won && (
         <span className="txt-o" style={{ fontSize: u(17), color: '#e6c7ff' }}>
           Free {won.kind === 'cape' ? 'kill effect' : 'sword skin'}: {(won.kind === 'cape' ? CAPES : SWORD_SKINS)[won.id]?.name || won.id}

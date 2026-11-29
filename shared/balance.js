@@ -242,9 +242,12 @@ export const LOOT = {
 
 /**
  * Bots wear a random Bloxity skin: a whole outfit (clothes and skin tone) from the avatar
- * CDN's skins/0.png ... skins/108.png.
+ * CDN's skins/N.png. Only the ones that look like people: of the 109, some are a single
+ * colour (1x1 images: a black or green silhouette), patterns (zebra, lava, dragon scales,
+ * dollar bills) or animals - fine for a player who picks one, odd on a crowd of bots.
  */
-export const BOT_SKINS = 109
+const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i)
+export const BOT_SKINS = [...range(0, 17), ...range(19, 36), 41, ...range(55, 62), 93, ...range(98, 108)]
 
 /** Armour tiers, worst to best (crafting only ever upgrades). */
 export const ARMOR_RANK = { none: 0, iron: 1, diamond: 2, cindersteel: 3 }
@@ -451,6 +454,24 @@ export const MODES = {
   },
 }
 export const MODE_IDS = Object.keys(MODES)
+
+/**
+ * The level each kit unlocks at: three to start with, then a new one every level or two
+ * (a duel win is about a level early on), so there's always a next kit to play for.
+ * Bots play any kit.
+ */
+export const KIT_LEVELS = { strafex: 1, sword: 1, uhc: 1, axe: 2, pot: 3, smp: 4, mace: 5, crystal: 6, spear: 8 }
+export const kitLevel = (mode) => KIT_LEVELS[mode] || 1
+export const kitUnlocked = (mode, level) => (level || 1) >= kitLevel(mode)
+/** The next kit to unlock above `level` ({ mode, level }), or null once all are open. */
+export function nextKitUnlock(level) {
+  let next = null
+  for (const mode of MODE_IDS) {
+    const at = kitLevel(mode)
+    if (at > (level || 1) && (!next || at < next.level)) next = { mode, level: at }
+  }
+  return next
+}
 
 /** A fresh inventory from a kit: hotbar, bag and offhand (each stack its own object). */
 export function kitHotbar(modeId) {

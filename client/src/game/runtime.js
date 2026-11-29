@@ -118,6 +118,8 @@ export const runtime = {
   snap: true,
   /** `?debug` only: a fixed camera `{ pos, target }` (screenshots of your own avatar). */
   debugCam: null,
+  /** The terrain shader's uniforms (set by Terrain), for `?debug` checks. */
+  terrainUniforms: null,
 }
 
 /** Queues an effect for the 3D layer: `{ type, x, y, z, ... }`. */

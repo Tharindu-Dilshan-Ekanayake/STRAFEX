@@ -24,12 +24,12 @@ import { SUN } from '../sun'
 
 /** Face table: normal, corners counter-clockwise seen from outside, tile slot, shade. */
 const FACES = [
-  { n: [1, 0, 0], c: [[1, 0, 1], [1, 0, 0], [1, 1, 0], [1, 1, 1]], t: 1, s: 0.8 },
-  { n: [-1, 0, 0], c: [[0, 0, 0], [0, 0, 1], [0, 1, 1], [0, 1, 0]], t: 1, s: 0.8 },
+  { n: [1, 0, 0], c: [[1, 0, 1], [1, 0, 0], [1, 1, 0], [1, 1, 1]], t: 1, s: 0.72 },
+  { n: [-1, 0, 0], c: [[0, 0, 0], [0, 0, 1], [0, 1, 1], [0, 1, 0]], t: 1, s: 0.72 },
   { n: [0, 1, 0], c: [[0, 1, 1], [1, 1, 1], [1, 1, 0], [0, 1, 0]], t: 0, s: 1 },
-  { n: [0, -1, 0], c: [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]], t: 2, s: 0.55 },
-  { n: [0, 0, 1], c: [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]], t: 1, s: 0.9 },
-  { n: [0, 0, -1], c: [[1, 0, 0], [0, 0, 0], [0, 1, 0], [1, 1, 0]], t: 1, s: 0.68 },
+  { n: [0, -1, 0], c: [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]], t: 2, s: 0.5 },
+  { n: [0, 0, 1], c: [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]], t: 1, s: 0.86 },
+  { n: [0, 0, -1], c: [[1, 0, 0], [0, 0, 0], [0, 1, 0], [1, 1, 0]], t: 1, s: 0.64 },
 ]
 // Per face: the axis of its normal, and the axes the texture runs along (corner 0 -> 1
 // is the texture's horizontal, corner 0 -> 3 its vertical).
@@ -65,8 +65,8 @@ for (let id = 0; id < BLOCKS.length; id += 1) {
   // Water hides nothing behind it: the sea floor and the banks show through.
   OPAQUE[id] = def.render === 'solid' && !isWater(id) ? 1 : 0
   KIND[id] = { none: 0, solid: 1, cutout: 2, cross: 3 }[def.render] ?? 0
-  CASTS[id] = (def.render === 'solid' && !isWater(id)) || id === B.LEAVES ? 1 : 0
-  MOTION[id] = id === B.LEAVES ? 1 : def.render === 'cross' ? 2 : isWater(id) ? 3 : 0
+  CASTS[id] = (def.render === 'solid' && !isWater(id)) || def.leaves ? 1 : 0
+  MOTION[id] = def.leaves ? 1 : def.render === 'cross' ? 2 : isWater(id) ? 3 : 0
   UVS[id] = def.tex.map((name) => (name ? tileUV(name) : [0, 0, 0, 0]))
   LIGHT[id] = def.light || 0
 }

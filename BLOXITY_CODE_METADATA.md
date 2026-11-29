@@ -14,7 +14,10 @@ queue for a 1v1 duel in one of nine modes (each a kit: STRAFEX, Sword, Axe, Crys
 UHC, Mace, Spear Mace, Pot, SMP) or drop into Spirelands, a free-for-all island in the
 open sea: beaches with palms, a pier, a shipwreck, a lighthouse and islets round the
 coast, a river, the ruined Spire Keep in the middle, slate spires joined by plank
-bridges, a village, ruins, ponds and jump pads. You can swim (hold jump to rise) and
+bridges, a village, ruins, ponds and jump pads, and a snowy pine forest on the mountain
+side (snow-capped grass, tall dark pines). Spirelands has day and night: a deep blue sky
+with big blocky clouds by day, real darkness at night where torches and campfires light
+the way. You can swim (hold jump to rise) and
 climb back out onto the shore. Duels look for a real player
 first (anyone searching, any mode); nobody within 10 seconds and an easy bot steps in
 (searching from Spirelands waits for a real player). When an opponent is found both vote for one of six
@@ -60,7 +63,12 @@ revive charm saves you from one killing blow. The HUD shows keystrokes with clic
 second, armour durability and your hits, combo and damage.
 
 Progression: duels and Spirelands lives give cash and XP (playing, winning, kills, hits,
-bounties); every level pays cash and every fifth a free case. Three daily quests per
+bounties); every level pays cash and every fifth a free case. Kits unlock with your
+level: STRAFEX, Sword and UHC from the start, then Axe (2), Pot (3), SMP (4), Mace (5),
+Crystal (6) and Spear Mace (8); a locked kit shows a padlock and its level, the server
+refuses it, and the level-up banner names each kit it opens. The lobby is one dock at the
+bottom: your level, XP bar, cash and next kit unlock over two big buttons, FFA and DUELS.
+A new day pops up the daily reward (a 7-day streak, $100 up to $600). Three daily quests per
 player pay cash and XP the moment they're done. Levels show on name tags. Cases unlock
 kill effects (a burst in your colours where your victim stood; they use the save's old
 cape slots, case and Gems skus, so nothing anyone owned was lost) and sword skins. Quick chat (T or the chat button) sends one of ten fixed lines to everyone
@@ -125,11 +133,13 @@ body parts, hats / hair / masks / back items / accessories, body proportions, or
 own uploaded character (`characterId`). The client sends `look { equipped, proportions }`
 when it joins and whenever the outfit changes; the host cleans it (small objects of short
 strings and numbers) and shares it in the roster, so every client dresses everyone the
-same. Bots wear the base body. Each avatar is posed in code for walking, sprinting,
+same. Bots wear a random Bloxity skin, only from the ones that look like people (57 of
+the 109: no plain colours, patterns or animals). Each avatar is posed in code for walking, sprinting,
 sneaking, jumping, weapon swings, raising a shield and looking up and down, carries the
 held item in its right hand and the equipped cape on its back. Until an avatar has loaded (or if its
-assets fail), a blocky stand-in is drawn. The nearest 4 / 10 / 12 characters (LOW /
-MEDIUM / HIGH) are avatars; anyone further away is a blocky figure.
+assets fail), a blocky stand-in is drawn. Everyone drawn is their avatar while the frame
+stays under the quality preset's draw-call budget; past it the farthest fall back to the
+blocky figure until there's room again.
 
 ## Server environment
 

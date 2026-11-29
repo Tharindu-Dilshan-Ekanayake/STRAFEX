@@ -1,18 +1,19 @@
 import { useGame } from '../store/game'
 import { u } from './format'
 import { LevelUpBanner, Toasts, TopRight } from './hud/Corner'
-import { LobbyMenu, ParkourTimer, PlayButtons, PlayerCount, QueueBar, StationPrompt, Wallet, WelcomeGift } from './hud/Lobby'
+import { DailyNudge, LobbyMenu, ParkourTimer, PlayDock, PlayerCount, QueueBar, StationPrompt, WelcomeGift } from './hud/Lobby'
 import { InventoryPanel } from './hud/Inventory'
 import { KitPicker, MapVote, ModesPanel } from './hud/Modes'
 import { ArmorPanel, Keystrokes, StatsPanel } from './hud/Pvp'
 import { Banner, BottomBar, Countdown, Crosshair, DuelTop, FfaTop, LeaveButton, SpectateBar } from './hud/Round'
 
 /**
- * The heads-up display. In the lobby: the title, the play buttons and your queue, the
- * menu, wallet and station prompts, the mode menu and the map vote. In a fight: the duel
- * score or Spirelands bar, banners and countdown, crosshair, hearts and hotbar, and the
- * PvP overlay (keystrokes and CPS, armour durability, hit stats). Knocked out: the
- * spectator bar (duels) or the kit picker (Spirelands).
+ * The heads-up display. In the lobby: the play dock (your level and the two big play
+ * buttons) and your queue, the menu and station prompts, the daily reward, the mode
+ * menu and the map vote. In a fight: the duel score or Spirelands bar, banners and
+ * countdown, crosshair, hearts and hotbar, and the PvP overlay (keystrokes and CPS,
+ * armour durability, hit stats). Knocked out: the spectator bar (duels) or the kit
+ * picker (Spirelands).
  */
 export default function HUD() {
   const zone = useGame((s) => s.zone)
@@ -29,7 +30,6 @@ export default function HUD() {
         {zone === 'lobby' && kind === 'lobby' && (
           <>
             <PlayerCount />
-            <PlayButtons />
             <QueueBar />
           </>
         )}
@@ -57,10 +57,11 @@ export default function HUD() {
       <Countdown />
       {zone === 'lobby' && kind === 'lobby' && (
         <>
+          <PlayDock />
           <LobbyMenu />
-          <Wallet />
           <StationPrompt />
           <WelcomeGift />
+          <DailyNudge />
         </>
       )}
       {zone === 'spec' && <SpectateBar />}

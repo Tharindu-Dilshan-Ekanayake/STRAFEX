@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { DAY_MS, DUEL, levelXp, QUESTS, QUESTS_PER_DAY, REWARDS, XP } from '../../shared/balance.js'
+import { DAY_MS, DUEL, KIT_LEVELS, kitUnlocked, levelXp, MODE_IDS, nextKitUnlock, QUESTS, QUESTS_PER_DAY, REWARDS, XP } from '../../shared/balance.js'
 import { GameHost } from '../../shared/host.js'
 import { addXp, applyRoundResult, createProfile, normalizeProfile, refreshQuests } from '../../shared/logic.js'
 import { mulberry32 } from '../../shared/rng.js'
@@ -108,4 +108,35 @@ test('your level shows to everyone, and a duel against a bot pays out through th
   const r = session.awardRound(rewards[0], t)
   assert.ok(r.xp >= XP.play + XP.win)
   assert.equal(profile.wins, 1)
+})
+
+test('kits unlock with your level: three to start, the rest one by one; a locked kit is refused', () => {
+  // Every kit has a level; three are open from the start.
+  for (const mode of MODE_IDS) assert.ok(KIT_LEVELS[mode] >= 1, mode)
+  assert.equal(MODE_IDS.filter((m) => kitUnlocked(m, 1)).length, 3)
+  assert.ok(MODE_IDS.every((m) => kitUnlocked(m, 99)))
+  assert.deepEqual(nextKitUnlock(1), { mode: 'axe', level: 2 })
+  assert.equal(nextKitUnlock(99), null)
+
+  let t = NOW
+  const sent = []
+  const host = new GameHost({ send: (cid, type, payload) => sent.push({ cid, type, payload }), now: () => t, random: mulberry32(3), log: () => {} })
+  host.join('n', 'Newbie', { level: 1 })
+  host.message('n', 'queue', { mode: 'mace' })
+  assert.equal(host.members.get('n').queue, null)
+  assert.match(sent.findLast((m) => m.cid === 'n' && m.type === 'toast').payload.text, /MACE unlocks at level 5/)
+  host.message('n', 'queue', { mode: 'sword' })
+  assert.equal(host.members.get('n').queue, 'sword')
+
+  // Spirelands: a locked kit doesn't spawn you; an open one does.
+  host.message('n', 'unqueue', {})
+  host.message('n', 'ffa', {})
+  t += 50
+  host.tick(0.05)
+  const me = host.entOf('n')
+  host.message('n', 'kit', { mode: 'spear' })
+  assert.equal(me.alive, false)
+  host.message('n', 'kit', { mode: 'uhc' })
+  assert.equal(me.alive, true)
+  assert.equal(me.kit, 'uhc')
 })

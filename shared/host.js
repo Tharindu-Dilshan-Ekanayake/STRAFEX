@@ -22,6 +22,8 @@ import {
   ITEMS,
   kitArmor,
   kitHotbar,
+  kitLevel,
+  kitUnlocked,
   LOBBY_SWORD,
   LOOT,
   mineSpeed,
@@ -447,8 +449,15 @@ export class GameHost {
     this.toZone('lobby', null, 'toast', { text: `${ent.name} finished the parkour in ${(ms / 1000).toFixed(1)}s!`, kind: 'success' })
   }
 
+  /** A locked kit (below its level) says so and isn't played. Bots play any kit. */
+  kitLocked(ent, mode) {
+    if (ent.bot || kitUnlocked(mode, ent.level)) return false
+    if (ent.cid) this.sendTo(ent.cid, 'toast', { text: `${MODES[mode].name} unlocks at level ${kitLevel(mode)}`, kind: 'error' })
+    return true
+  }
+
   joinQueue(member, ent, mode) {
-    if (!MODES[mode]) return
+    if (!MODES[mode] || this.kitLocked(ent, mode)) return
     if (member.duel || ent.zone !== 'lobby') {
       if (ent.cid) this.sendTo(ent.cid, 'toast', { text: 'Leave your game first', kind: 'error' })
       return
@@ -575,7 +584,7 @@ export class GameHost {
     const bot = this.makeEnt(eid, name, { bot: true, cape: capes[Math.floor(this.random() * capes.length)], level: 2 + ((eid * 7) % 30), team })
     bot.kit = mode
     // A random Bloxity outfit, so no two bots look alike.
-    bot.look = JSON.stringify({ equipped: { skinId: String(Math.floor(this.random() * BOT_SKINS)) }, proportions: {} })
+    bot.look = JSON.stringify({ equipped: { skinId: String(BOT_SKINS[Math.floor(this.random() * BOT_SKINS.length)]) }, proportions: {} })
     this.ents.set(eid, bot)
     return bot
   }
@@ -867,7 +876,7 @@ export class GameHost {
 
   pickKit(ent, mode) {
     const arena = this.arenas.get(ent.arena)
-    if (!arena || arena.kind !== 'ffa' || ent.alive || !MODES[mode]) return
+    if (!arena || arena.kind !== 'ffa' || ent.alive || !MODES[mode] || this.kitLocked(ent, mode)) return
     this.spawnFfa(arena, ent, mode)
   }
 

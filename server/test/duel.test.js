@@ -32,8 +32,8 @@ function makeHost(seed = 1, opts = {}) {
 /** Two players queued for `mode`, voted, and fighting (round one). */
 function duelOf(mode = 'sword', seed = 1) {
   const h = makeHost(seed)
-  h.host.join('a', 'Ann')
-  h.host.join('b', 'Bo')
+  h.host.join('a', 'Ann', { level: 10 })
+  h.host.join('b', 'Bo', { level: 10 })
   h.host.message('a', 'queue', { mode })
   h.host.message('b', 'queue', { mode })
   h.tick(100)
@@ -89,8 +89,8 @@ test('two players in the same queue: map vote, rounds, a winner, rewards, back t
 
 test('a real opponent first; nobody within 10 seconds and a bot steps in (not while playing Spirelands)', () => {
   const h = makeHost(4)
-  h.host.join('a', 'Ann')
-  h.host.join('b', 'Bo')
+  h.host.join('a', 'Ann', { level: 10 })
+  h.host.join('b', 'Bo', { level: 10 })
   h.host.message('a', 'queue', { mode: 'axe' })
   h.tick(DUEL.botFillMs - 1000)
   assert.equal(h.host.arenas.size, 0, 'still looking for a real player')
@@ -101,8 +101,8 @@ test('a real opponent first; nobody within 10 seconds and a bot steps in (not wh
   assert.ok(duel.fighters.every((eid) => !h.host.ents.get(eid).bot), 'two real players')
   // Alone for ten seconds in the lobby: a bot.
   const h2 = makeHost(5)
-  h2.host.join('c', 'Cy')
-  h2.host.join('d', 'Di')
+  h2.host.join('c', 'Cy', { level: 10 })
+  h2.host.join('d', 'Di', { level: 10 })
   h2.host.message('c', 'queue', { mode: 'sword' })
   h2.tick(DUEL.botFillMs + 200)
   const botDuel = [...h2.host.arenas.values()].find((x) => x.kind === 'duel')
@@ -119,7 +119,7 @@ test('a real opponent first; nobody within 10 seconds and a bot steps in (not wh
 
 test('test hosts with duelBots: alone in the queue, a bot steps in; play again goes straight back in the queue', () => {
   const h = makeHost(4, { duelBots: true })
-  h.host.join('a', 'Ann')
+  h.host.join('a', 'Ann', { level: 10 })
   h.host.message('a', 'queue', { mode: 'axe' })
   h.tick(DUEL.soloBotMs + 100)
   const arena = [...h.host.arenas.values()][0]
@@ -338,7 +338,7 @@ test('blast crystals explode when hit; in a duel only placed blocks break', () =
 test('Spirelands: pick a kit, kills heal and pay, death sends you to the kit picker, bots fill in, the world mends', () => {
   const h = makeHost(7)
   const { host } = h
-  host.join('p', 'Pat')
+  host.join('p', 'Pat', { level: 10 })
   host.message('p', 'ffa', {})
   const me = host.entOf('p')
   assert.equal(me.zone, 'spec')
@@ -529,10 +529,10 @@ test('buckets: pour water (it douses flames), scoop it back up', () => {
 test('two people searching different modes are paired at once, in the mode of whoever waited longer', () => {
   const h = makeHost(6)
   const { host } = h
-  host.join('a', 'Ann')
-  host.join('b', 'Bo')
-  host.join('c', 'Cy')
-  host.join('d', 'Di')
+  host.join('a', 'Ann', { level: 10 })
+  host.join('b', 'Bo', { level: 10 })
+  host.join('c', 'Cy', { level: 10 })
+  host.join('d', 'Di', { level: 10 })
   host.message('a', 'queue', { mode: 'strafex' })
   h.tick(400)
   host.message('b', 'queue', { mode: 'pot' })
@@ -641,7 +641,7 @@ test('torches and campfires: crafted from wood; a campfire warms (heals) those b
 test('search for a duel while playing Spirelands: the moment an opponent turns up, you are pulled into the duel', () => {
   const h = makeHost(9)
   const { host } = h
-  host.join('a', 'Ann')
+  host.join('a', 'Ann', { level: 10 })
   host.message('a', 'queue', { mode: 'sword' })
   host.message('a', 'ffa', {})
   host.message('a', 'kit', { mode: 'uhc' })
@@ -659,7 +659,7 @@ test('search for a duel while playing Spirelands: the moment an opponent turns u
   host.message('a', 'kit', { mode: 'uhc' })
   h.tick(300)
   // Someone else searches (any mode): a duel, and Ann is brought out of Spirelands to it.
-  host.join('b', 'Bo')
+  host.join('b', 'Bo', { level: 10 })
   host.message('b', 'queue', { mode: 'axe' })
   h.tick(300)
   const duel = [...host.arenas.values()].find((x) => x.kind === 'duel')
